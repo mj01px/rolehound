@@ -4,10 +4,13 @@ using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Rolehound.Api.Features.Accounts;
 using Rolehound.Api.Features.Ai;
+using Rolehound.Api.Features.Ats;
 using Rolehound.Api.Features.Collection;
 using Rolehound.Api.Features.Dossier;
 using Rolehound.Api.Features.Funnel;
 using Rolehound.Api.Features.Jobs;
+using Rolehound.Api.Features.Pitch;
+using Rolehound.Api.Features.TailoredResume;
 using Rolehound.Api.Features.ScoreProfiles;
 
 namespace Rolehound.Api.Infrastructure.Persistence;
@@ -50,6 +53,14 @@ public sealed class RolehoundDbContext(DbContextOptions<RolehoundDbContext> opti
     public DbSet<Application> Applications => Set<Application>();
 
     public DbSet<Interaction> Interactions => Set<Interaction>();
+
+    public DbSet<PitchVersion> PitchVersions => Set<PitchVersion>();
+
+    public DbSet<ResumeText> ResumeTexts => Set<ResumeText>();
+
+    public DbSet<AtsReport> AtsReports => Set<AtsReport>();
+
+    public DbSet<ResumeGeneration> ResumeGenerations => Set<ResumeGeneration>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
