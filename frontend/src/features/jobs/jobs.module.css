@@ -3,6 +3,8 @@
   flex-direction: column;
   gap: 24px;
   max-width: 880px;
+  /* Room for the floating add button, so it never covers the last job. */
+  padding-bottom: 56px;
 }
 
 .header {
@@ -35,7 +37,6 @@
   display: flex;
   gap: 4px;
   border-bottom: 1px solid var(--border);
-  overflow-x: auto;
 }
 
 .tab {
@@ -68,50 +69,173 @@
   color: var(--faint);
 }
 
-.filters {
+/* Search, filter pills and the add button on one line; two lines on phones. */
+.toolbar {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  align-items: center;
+  gap: 10px;
 }
 
-.control {
-  height: 36px;
-  padding: 0 10px;
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  border: 1px solid var(--border-control);
-  color: var(--ink);
-  font: 400 13px var(--font-sans);
-  outline: none;
-  flex: 1 1 140px;
+.searchBox {
+  position: relative;
+  flex: 1 1 auto;
   min-width: 0;
 }
 
-.control:focus-visible {
+.searchIcon {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  color: var(--faint);
+  pointer-events: none;
+}
+
+.searchIcon svg {
+  width: 16px;
+  height: 16px;
+}
+
+.searchInput {
+  width: 100%;
+  height: 38px;
+  box-sizing: border-box;
+  padding: 0 36px 0 36px;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--ink);
+  font: 400 14px var(--font-sans);
+  outline: none;
+}
+
+.searchInput::placeholder {
+  color: var(--faint);
+}
+
+.searchInput:hover {
+  border-color: var(--border-control);
+}
+
+.searchInput:focus-visible {
+  border-color: var(--border-control);
   outline: 2px solid var(--signal-bright);
   outline-offset: 2px;
 }
 
-.search {
-  flex: 3 1 240px;
+.searchInput::-webkit-search-cancel-button {
+  appearance: none;
 }
 
-.banner {
+.searchClear {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--faint);
+  cursor: pointer;
+}
+
+.searchClear svg {
+  width: 14px;
+  height: 14px;
+}
+
+.searchClear:hover {
+  color: var(--ink);
+}
+
+.pills {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 12px 14px;
-  border: 1px solid var(--border);
-  border-left: 3px solid var(--signal);
-  border-radius: var(--radius-md);
-  color: var(--ink);
-  font-size: 14px;
-  text-decoration: none;
+  gap: 6px;
+  flex: none;
 }
 
-.banner:hover {
-  background: var(--surface);
+.clearAll {
+  height: 38px;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  color: var(--faint);
+  font: 400 13px var(--font-sans);
+  cursor: pointer;
+}
+
+.clearAll:hover {
+  color: var(--ink);
+}
+
+/* Floating add button, bottom right, under the job panel when that is open. */
+.fab {
+  position: fixed;
+  right: 32px;
+  bottom: 32px;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--action);
+  color: var(--on-action);
+  cursor: pointer;
+  transition: transform 120ms ease, background 120ms ease;
+}
+
+.fab svg {
+  width: 26px;
+  height: 26px;
+  stroke-width: 2;
+}
+
+.fab:hover {
+  background: var(--action-hover);
+  transform: translateY(-1px);
+}
+
+.fab:active {
+  transform: none;
+}
+
+.fab:focus-visible,
+.clearAll:focus-visible,
+.searchClear:focus-visible {
+  outline: 2px solid var(--signal-bright);
+  outline-offset: 2px;
+}
+
+@media (max-width: 768px) {
+  .toolbar {
+    display: grid;
+    grid-template-columns: 1fr;
+    grid-template-areas: "search" "pills";
+    row-gap: 10px;
+  }
+
+  .searchBox {
+    grid-area: search;
+  }
+
+  .fab {
+    right: 20px;
+    bottom: 20px;
+  }
+
+  /* Wrap, never scroll: a scrolling row would clip the filter menus. */
+  .pills {
+    grid-area: pills;
+    flex-wrap: wrap;
+  }
 }
 
 .empty {
@@ -123,10 +247,12 @@
 }
 
 .list {
-  margin: 0;
+  margin: 0 -12px;
   padding: 0;
   list-style: none;
-  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
 .list[aria-busy='true'] {
@@ -136,9 +262,9 @@
 .row {
   display: flex;
   align-items: flex-start;
-  gap: 14px;
-  padding: 14px 4px;
-  border-bottom: 1px solid var(--border);
+  gap: 16px;
+  padding: 14px 12px;
+  border-radius: 10px;
   color: inherit;
   text-decoration: none;
 }
@@ -152,37 +278,12 @@
   outline-offset: -2px;
 }
 
-.score {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 36px;
-  height: 24px;
-  padding: 0 6px;
-  border-radius: var(--radius-sm);
-  background: var(--surface-raised);
-  color: var(--muted);
-  font: 600 12px var(--font-mono);
-}
-
-.scoreHigh {
-  background: var(--signal-wash);
-  color: var(--signal-bright);
-}
-
-.scoreLarge {
-  min-width: 48px;
-  height: 32px;
-  font-size: 15px;
-}
-
 .rowMain {
   flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
 }
 
 .rowTitle {
@@ -190,6 +291,7 @@
   align-items: center;
   gap: 8px;
   font-size: 15px;
+  line-height: 20px;
   font-weight: 500;
   overflow-wrap: anywhere;
 }
@@ -209,57 +311,35 @@
   overflow-wrap: anywhere;
 }
 
-.rowWhen {
+/* List score: a plain number, green only for highlights. */
+.rowScore {
   flex: none;
-  font-size: 12px;
+  width: 36px;
+  padding-top: 1px;
+  font: 600 15px/20px var(--font-mono);
   color: var(--faint);
-  white-space: nowrap;
+  text-align: right;
 }
 
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 2px;
-}
-
-.chip {
-  display: inline-flex;
-  align-items: center;
-  height: 22px;
-  padding: 0 8px;
-  border-radius: 999px;
-  background: var(--surface-raised);
-  color: var(--muted);
-  font-size: 12px;
-}
-
-.chipSignal {
-  background: var(--signal-wash);
+.rowScoreHigh {
   color: var(--signal-bright);
 }
 
-.chipWarn {
-  color: var(--amber);
-}
-
-.chipPlain {
-  display: inline-flex;
-  align-items: center;
-  height: 22px;
+.rowFacts {
   font-size: 12px;
   color: var(--faint);
 }
 
-.back {
-  align-self: flex-start;
-  font-size: 13px;
-  color: var(--muted);
-  text-decoration: none;
+.rowWarn {
+  color: var(--amber);
 }
 
-.back:hover {
-  color: var(--ink);
+.rowWhen {
+  flex: none;
+  padding-top: 2px;
+  font-size: 12px;
+  color: var(--faint);
+  white-space: nowrap;
 }
 
 .detailHeader {
@@ -268,30 +348,11 @@
   gap: 8px;
 }
 
-.detailTitleRow {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-}
-
 .actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-}
-
-.external {
-  display: inline-flex;
-  align-items: center;
-  height: 36px;
-  padding: 0 14px;
-  border-radius: var(--radius-md);
-  background: var(--action);
-  color: var(--on-action);
-  font: 500 14px var(--font-sans);
-  text-decoration: none;
 }
 
 .secondaryLink {
@@ -310,55 +371,6 @@
   background: var(--surface-raised);
 }
 
-.external:hover {
-  background: var(--action-hover);
-}
-
-.statusBox {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 12px 14px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  font-size: 13px;
-  color: var(--muted);
-}
-
-.statusBox p {
-  margin: 0;
-}
-
-.section {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.sectionTitle {
-  margin: 0;
-  font: 500 12px/16px var(--font-sans);
-  color: var(--faint);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
-.why {
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: 8px 16px;
-  margin: 0;
-  font-size: 14px;
-}
-
-.why dt {
-  color: var(--faint);
-}
-
-.why dd {
-  margin: 0;
-}
-
 .terms {
   display: flex;
   flex-wrap: wrap;
@@ -366,10 +378,11 @@
 }
 
 .term {
-  padding: 1px 6px;
+  padding: 2px 6px;
   border-radius: var(--radius-sm);
-  background: var(--surface-raised);
-  font: 500 12px/20px var(--font-mono);
+  background: var(--signal-wash);
+  color: var(--signal);
+  font: 500 11px/16px var(--font-mono);
 }
 
 .description {
@@ -377,7 +390,7 @@
   line-height: 22px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  color: var(--ink);
+  color: var(--muted);
 }
 
 .dialog {
@@ -520,5 +533,307 @@
 @media (max-width: 560px) {
   .rowWhen {
     display: none;
+  }
+}
+
+/* Job detail in a side panel over the list. Full screen on phones. */
+.drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 30;
+  width: min(480px, 100vw);
+  display: flex;
+  flex-direction: column;
+  background: var(--surface-raised);
+  border-left: 1px solid var(--border);
+  animation: drawer-in 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.drawerClosing {
+  animation: drawer-out 180ms cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+@keyframes drawer-in {
+  from {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes drawer-out {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+/* Switching jobs in an open panel: only the content fades in. */
+@keyframes detail-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+.drawerBar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 52px;
+  padding: 0 12px 0 24px;
+  border-bottom: 1px solid var(--border);
+}
+
+.drawerLabel {
+  margin: 0;
+  font: 500 13px/18px var(--font-mono);
+  color: var(--muted);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Focus lands here when the panel opens, for screen readers; no ring for a heading. */
+.drawerLabel:focus,
+.drawerLabel:focus-visible {
+  outline: none;
+}
+
+.drawerClose {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.drawerClose:hover {
+  color: var(--ink);
+  background: var(--surface);
+}
+
+.drawerClose:focus-visible {
+  outline: 2px solid var(--signal-bright);
+  outline-offset: -2px;
+}
+
+.drawerBody {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 24px 24px 48px;
+}
+
+.scoreLine {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.points {
+  font: 600 20px/24px var(--font-mono);
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+.pointsNegative {
+  color: var(--danger);
+}
+
+.marker,
+.markerQuiet {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: 500 12px/16px var(--font-sans);
+}
+
+.marker {
+  color: var(--signal);
+}
+
+.markerQuiet {
+  color: var(--muted);
+}
+
+.markerDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--signal);
+}
+
+.drawerTitle {
+  margin: 0;
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.actionsSpacer {
+  flex: 1;
+}
+
+.primaryLink {
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: var(--radius-md);
+  background: var(--action);
+  color: var(--on-action);
+  font: 500 14px var(--font-sans);
+  text-decoration: none;
+}
+
+.primaryLink:hover {
+  background: var(--action-hover);
+}
+
+.statusLine {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--amber);
+}
+
+.statusLine p {
+  margin: 0;
+}
+
+/* Sections of the panel, split by a hairline. */
+.drawerSection {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 24px;
+  border-top: 1px solid var(--border);
+}
+
+.drawerHeading {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.descriptionClamped {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+  overflow: hidden;
+}
+
+.textButton {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: 500 13px/18px var(--font-sans);
+  cursor: pointer;
+}
+
+.textButton:hover {
+  color: var(--signal-bright);
+}
+
+.textButton:focus-visible {
+  outline: 2px solid var(--signal-bright);
+  outline-offset: 2px;
+}
+
+.toolsHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.detail {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  animation: detail-in 160ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drawer,
+  .drawerClosing,
+  .detail {
+    animation: none;
+  }
+}
+
+.rowOpen,
+.rowOpen:hover {
+  background: var(--surface);
+}
+
+.toolTabs {
+  display: flex;
+  gap: 2px;
+}
+
+.toolTab {
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--muted);
+  font: 500 12px var(--font-sans);
+  cursor: pointer;
+}
+
+.toolTab:focus-visible {
+  outline: 2px solid var(--signal-bright);
+  outline-offset: 2px;
+}
+
+.toolTab:hover {
+  color: var(--ink);
+}
+
+/* The tab already names the tool; its panel's own heading stays for screen readers only. */
+.toolPanel > section > h2:first-child {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.toolTabActive,
+.toolTabActive:hover {
+  color: var(--ink);
+  background: var(--border);
+}
+
+@media (max-width: 640px) {
+  .drawer {
+    border-left: 0;
+    box-shadow: none;
+  }
+
+  .drawerBody {
+    padding: 20px var(--space-4) 32px;
   }
 }
