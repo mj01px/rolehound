@@ -20,6 +20,9 @@ public sealed class SourceTarget
 
     public bool Enabled { get; set; } = true;
 
+    /// <summary>The person who added it by following a company link; null when the admin added it.</summary>
+    public Guid? AddedByUserId { get; init; }
+
     public DateTimeOffset CreatedAt { get; init; }
 
     public DateTimeOffset? LastRunAt { get; set; }
@@ -35,6 +38,9 @@ public sealed class CollectionRun
     public Guid Id { get; init; } = Guid.CreateVersion7();
 
     public Guid TargetId { get; init; }
+
+    /// <summary>Shared by every read of one collection, so the admin sees them as one run.</summary>
+    public Guid BatchId { get; init; }
 
     public DateTimeOffset StartedAt { get; init; }
 
