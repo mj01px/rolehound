@@ -14,6 +14,9 @@ public sealed class FakeJobSource(JobSource source, bool authoritative = true) :
 
     public void Lists(string target, params CollectedJob[] jobs) => _answers[target] = () => new Snapshot(jobs, authoritative);
 
+    /// <summary>A partial answer that still counts, with a warning.</summary>
+    public void ListsPartly(string target, string warning, params CollectedJob[] jobs) => _answers[target] = () => new Snapshot(jobs, authoritative, warning);
+
     public void Fails(string target) => _answers[target] = () => throw new ConnectorException("source_unreachable", $"{source} {target}: sem resposta da fonte.");
 
     /// <summary>The source answers with an error of the given code, such as target_not_found or target_closed.</summary>
@@ -28,7 +31,7 @@ public sealed class FakeJobSource(JobSource source, bool authoritative = true) :
         }
     }
 
-    public Task<Snapshot> FetchAsync(string target, IReadOnlySet<string> detailed, CancellationToken ct)
+    public Task<Snapshot> FetchAsync(string target, KnownPages known, CancellationToken ct)
     {
         lock (Asked)
         {
@@ -64,7 +67,7 @@ public sealed class FakeJobSource(JobSource source, bool authoritative = true) :
 
     public async Task<CollectedJob> FetchOneAsync(JobLink link, Uri url, CancellationToken ct)
     {
-        var snapshot = await FetchAsync(link.Target, new HashSet<string>(), ct);
+        var snapshot = await FetchAsync(link.Target, KnownPages.None, ct);
         return snapshot.Jobs.FirstOrDefault(j => j.ExternalId == link.ExternalId)
             ?? throw new ConnectorException("target_not_found", "Vaga não encontrada.");
     }

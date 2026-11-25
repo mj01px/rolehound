@@ -37,8 +37,9 @@ public sealed record CollectedJob(
 /// list: jobs of the same target missing from it are closed. A search
 /// (Gupy) is not authoritative; its jobs close only by age.
 /// <paramref name="Warning"/> reports a partial answer that still counts.
+/// <paramref name="Skipped"/> lists pages opened and found not to be jobs in Brazil, so they are not opened again.
 /// </summary>
-public sealed record Snapshot(IReadOnlyList<CollectedJob> Jobs, bool Authoritative = true, string? Warning = null);
+public sealed record Snapshot(IReadOnlyList<CollectedJob> Jobs, bool Authoritative = true, string? Warning = null, IReadOnlyList<string>? Skipped = null);
 
 /// <summary>A failure with a stable code; a failed snapshot never closes jobs.</summary>
 public sealed class ConnectorException(string code, string message, Exception? inner = null) : Exception(message, inner)
@@ -92,12 +93,13 @@ public interface ITargetProber
 /// <summary>
 /// The common contract. A target is what the source is asked for: a
 /// Greenhouse board token, a Lever site name, a GitHub repository, an InHire
-/// company or a Gupy search term. <c>detailed</c> holds the external ids
-/// already stored with details, so sources with one page per job skip them.
+/// company or a Gupy search term. <c>known</c> says which job pages
+/// are stored with details or were found not to be jobs in Brazil, so sources
+/// with one page per job open only new ones (<see cref="DetailPages"/>).
 /// </summary>
 public interface IJobConnector
 {
     JobSource Source { get; }
 
-    Task<Snapshot> FetchAsync(string target, IReadOnlySet<string> detailed, CancellationToken ct);
+    Task<Snapshot> FetchAsync(string target, KnownPages known, CancellationToken ct);
 }

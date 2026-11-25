@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.IO.Compression;
 using System.Net;
 using System.Security.Cryptography;
@@ -19,13 +18,9 @@ public sealed partial class CareerSiteConnector(HttpClient http) : IJobConnector
 {
     private const int MaxSitemaps = 12;
     private const int MaxUrls = 3000;
-    private const int MaxPagesPerRun = 60;
     private const int ProbePages = 8;
-    private const int PageConcurrency = 2;
-    private static readonly TimeSpan Pause = TimeSpan.FromMilliseconds(300);
-
-    /// <summary>Pages that are not jobs in Brazil, so they are not opened again while the process lives.</summary>
-    private static readonly ConcurrentDictionary<string, byte> Skipped = new(StringComparer.Ordinal);
+    // Polite to sites people add: two pages at a time, a short pause after each (R58).
+    private static readonly DetailPages.Limits Pages = new(PerRun: 60, FirstRead: 200, Concurrency: 2, Pause: TimeSpan.FromMilliseconds(300));
 
     public JobSource Source => JobSource.CareerSite;
 
@@ -36,63 +31,25 @@ public sealed partial class CareerSiteConnector(HttpClient http) : IJobConnector
         return url.Scheme == Uri.UriSchemeHttps && url.HostNameType == UriHostNameType.Dns && DomainPattern().IsMatch(host) ? host : null;
     }
 
-    public async Task<Snapshot> FetchAsync(string target, IReadOnlySet<string> detailed, CancellationToken ct)
+    public async Task<Snapshot> FetchAsync(string target, KnownPages known, CancellationToken ct)
     {
         var host = Host(target);
         var pages = await JobPagesAsync(host, ct);
 
-        var jobs = new ConcurrentBag<CollectedJob>();
-        var toOpen = new List<string>();
-        foreach (var page in pages)
+        // Pages whose address points at Brazil go first; a first read (nothing stored yet) may open more.
+        var opened = await DetailPages.OpenAsync(pages.OrderByDescending(LooksBrazilian), IdOf, known, Pages, async (page, token) =>
         {
-            var id = IdOf(page);
-            if (detailed.Contains(id))
-            {
-                jobs.Add(new CollectedJob(id, string.Empty, string.Empty, string.Empty, string.Empty, page, null, null, HasDetails: false));
-            }
-            else if (!Skipped.ContainsKey(page))
-            {
-                toOpen.Add(page);
-            }
-        }
-
-        var failures = 0;
-        await Parallel.ForEachAsync(toOpen.Take(MaxPagesPerRun), new ParallelOptions { MaxDegreeOfParallelism = PageConcurrency, CancellationToken = ct }, async (page, token) =>
-        {
-            try
-            {
-                var posting = await ReadPageAsync(page, token);
-                if (posting is null || !JobPostingReader.InBrazilOrUnknown(posting))
-                {
-                    Skipped.TryAdd(page, 0);
-                }
-                else
-                {
-                    jobs.Add(ToJob(host, page, posting));
-                }
-            }
-            catch (ConnectorException)
-            {
-                Interlocked.Increment(ref failures);
-            }
-
-            await Task.Delay(Pause, token);
-        });
-
-        var left = Math.Max(0, toOpen.Count - MaxPagesPerRun);
-        var notes = new List<string>();
-        if (failures > 0)
-        {
-            notes.Add($"{failures} página(s) não abriram");
-        }
-
-        if (left > 0)
-        {
-            notes.Add($"{left} página(s) ficaram para as próximas coletas");
-        }
+            var posting = await ReadPageAsync(page, token);
+            return posting is not null && JobPostingReader.InBrazilOrUnknown(posting) ? new DetailPages.Opened(ToJob(host, page, posting)) : DetailPages.Opened.NotHere;
+        }, ct);
 
         // Stored jobs still listed come back as listed; one gone from the sitemap closes.
-        return new Snapshot(jobs.ToList(), Authoritative: true, notes.Count > 0 ? $"{host}: {string.Join("; ", notes)}." : null);
+        var jobs = pages.Where(page => known.Detailed.Contains(IdOf(page)))
+            .Select(page => new CollectedJob(IdOf(page), string.Empty, string.Empty, string.Empty, string.Empty, page, null, null, HasDetails: false))
+            .Concat(opened.Jobs)
+            .ToList();
+        var notes = opened.Notes(failed: "página(s) não abriram", left: "página(s) ficaram para as próximas coletas");
+        return new Snapshot(jobs, Authoritative: true, notes.Count > 0 ? $"{host}: {string.Join("; ", notes)}." : null, opened.Skipped);
     }
 
     /// <summary>
@@ -191,6 +148,9 @@ public sealed partial class CareerSiteConnector(HttpClient http) : IJobConnector
     /// <summary>The page address is the job's id; a very long one is hashed to fit.</summary>
     internal static string IdOf(string page) =>
         page.Length <= 200 ? page : "sha256:" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(page)));
+
+    /// <summary>The address mentions Brazil, a Brazilian state or a big Brazilian city, or remote work.</summary>
+    internal static bool LooksBrazilian(string page) => BrazilianPath().IsMatch(Uri.UnescapeDataString(new Uri(page).AbsolutePath));
 
     private static bool OnSite(Uri page, string host)
     {
@@ -356,6 +316,9 @@ public sealed partial class CareerSiteConnector(HttpClient http) : IJobConnector
 
     [GeneratedRegex(@"^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")]
     private static partial Regex DomainPattern();
+
+    [GeneratedRegex(@"(brasil|brazil|s[aã]o[-_ ]paulo|rio[-_ ]de[-_ ]janeiro|belo[-_ ]horizonte|curitiba|porto[-_ ]alegre|recife|salvador|fortaleza|bras[ií]lia|campinas|florian[oó]polis|goi[aâ]nia|manaus|bel[eé]m|vit[oó]ria|remot[oe]|[-_/](sp|rj|mg|pr|rs|sc|pe|ba|df|ce|go|es|am|pa)[-_/])", RegexOptions.IgnoreCase)]
+    private static partial Regex BrazilianPath();
 
     [GeneratedRegex(@"(^|/)(jobs?|vagas?|careers?|carreiras?|oportunidades?|positions?|openings?|requisitions?|postings?|empregos?|trabalhe-conosco)(/|-|_|$)", RegexOptions.IgnoreCase)]
     private static partial Regex JobPath();

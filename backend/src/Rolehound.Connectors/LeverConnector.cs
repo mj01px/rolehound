@@ -16,7 +16,7 @@ public sealed partial class LeverConnector(HttpClient http) : IJobConnector, IJo
 
     public JobSource Source => JobSource.Lever;
 
-    public async Task<Snapshot> FetchAsync(string target, IReadOnlySet<string> detailed, CancellationToken ct)
+    public async Task<Snapshot> FetchAsync(string target, KnownPages known, CancellationToken ct)
     {
         var site = Uri.EscapeDataString(target.Trim());
         using var document = await HttpJson.GetAsync(http, new Uri($"{BaseUrl}{site}?mode=json"), $"Lever {target}", ct);
@@ -29,7 +29,8 @@ public sealed partial class LeverConnector(HttpClient http) : IJobConnector, IJo
         var result = new List<CollectedJob>();
         foreach (var posting in document.RootElement.EnumerateArray())
         {
-            if (Parse(posting, target) is { } job)
+            // Only jobs in Brazil (BR-JOB-07): Lever gives a country code; a pasted link is read whatever its place.
+            if (Parse(posting, target) is { } job && Brazil.KeepJob(posting.String("country"), job.Location))
             {
                 result.Add(job);
             }

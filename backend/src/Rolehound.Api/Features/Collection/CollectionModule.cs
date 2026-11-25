@@ -61,9 +61,15 @@ public static class CollectionModule
         services.AddTransient<ICompanyLinkReader>(sp => sp.GetRequiredService<GreenhouseConnector>());
         services.AddTransient<ICompanyLinkReader>(sp => sp.GetRequiredService<LeverConnector>());
         services.AddTransient<ICompanyLinkReader>(sp => sp.GetRequiredService<WorkdayConnector>());
+        services.AddTransient<ICompanyLinkReader>(sp => sp.GetRequiredService<GupyConnector>());
+        services.AddTransient<ITargetProber>(sp => sp.GetRequiredService<GupyConnector>());
         services.AddTransient<ITargetProber>(sp => sp.GetRequiredService<WorkdayConnector>());
         services.AddTransient<ITargetProber>(sp => sp.GetRequiredService<CareerSiteConnector>());
         services.AddSingleton<Companies.CompanyLinkLimiter>();
+
+        services.AddSingleton<CollectionLock>();
+        services.AddSingleton<CollectionBacklog>();
+        services.AddHostedService<CollectionWorker>();
 
         services.AddScoped<JobScoring>();
         services.AddScoped<CollectionRunner>();
@@ -96,6 +102,7 @@ public static class CollectionModule
             {
                 Source = source,
                 Key = parts[0],
+                Kind = TargetCatalog.KindOf(source, parts[0]),
                 Label = parts.Length > 1 && parts[1].Length > 0 ? parts[1] : null,
                 CreatedAt = time.GetUtcNow(),
             });

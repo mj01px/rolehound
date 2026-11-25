@@ -15,7 +15,7 @@ public sealed partial class GreenhouseConnector(HttpClient http) : IJobConnector
 
     public JobSource Source => JobSource.Greenhouse;
 
-    public async Task<Snapshot> FetchAsync(string target, IReadOnlySet<string> detailed, CancellationToken ct)
+    public async Task<Snapshot> FetchAsync(string target, KnownPages known, CancellationToken ct)
     {
         var board = Uri.EscapeDataString(target.Trim());
         using var document = await HttpJson.GetAsync(http, new Uri($"{BaseUrl}{board}/jobs?content=true"), $"Greenhouse {target}", ct);
@@ -28,7 +28,8 @@ public sealed partial class GreenhouseConnector(HttpClient http) : IJobConnector
         var result = new List<CollectedJob>();
         foreach (var job in jobs.EnumerateArray())
         {
-            if (Parse(job, target) is { } collected)
+            // Only jobs in Brazil (BR-JOB-07); a pasted link is read whatever its place.
+            if (Parse(job, target) is { } collected && Brazil.KeepJob(null, collected.Location))
             {
                 result.Add(collected);
             }
