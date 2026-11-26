@@ -44,7 +44,7 @@ public abstract class ApiTest(ApiFactory factory) : IAsyncLifetime
         gate.Release();
 
         await db.Database.ExecuteSqlRawAsync(
-            "TRUNCATE users, account_tokens, security_events, user_claims, user_logins, user_tokens, ai_settings, ai_usage, dossier_versions, score_profiles, jobs, job_tombstones, user_jobs, source_targets, collection_runs, applications, interactions, pitch_versions, resume_texts, ats_reports, resume_generations, sample_items, telegram_links, telegram_link_codes, suggested_models CASCADE", Ct);
+            "TRUNCATE users, account_tokens, security_events, user_claims, user_logins, user_tokens, ai_settings, ai_usage, dossier_versions, score_profiles, jobs, job_tombstones, user_jobs, source_targets, collection_runs, applications, interactions, pitch_versions, resume_texts, ats_reports, resume_generations, sample_items, telegram_links, telegram_link_codes CASCADE", Ct);
         Factory.Emails.Clear();
         Factory.JobSource.Clear();
         Factory.Gupy.Clear();
@@ -59,7 +59,7 @@ public abstract class ApiTest(ApiFactory factory) : IAsyncLifetime
     }
 
     /// <summary>Creates an account directly in the database, optionally with a password already set.</summary>
-    protected async Task<User> CreateUserAsync(string email, UserRole role = UserRole.User, string? password = StrongPassword, bool onboarded = true)
+    protected async Task<User> CreateUserAsync(string email, UserRole role = UserRole.User, string? password = StrongPassword, bool onboarded = true, bool acceptedTerms = true)
     {
         await using var scope = Factory.Services.CreateAsyncScope();
         var users = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
@@ -71,6 +71,8 @@ public abstract class ApiTest(ApiFactory factory) : IAsyncLifetime
             CreatedAt = DateTimeOffset.UtcNow,
             EmailConfirmed = true,
             OnboardingCompletedAt = onboarded ? DateTimeOffset.UtcNow : null,
+            TermsVersion = acceptedTerms ? Rolehound.Api.Features.Accounts.Profile.Terms.CurrentVersion : null,
+            TermsAcceptedAt = acceptedTerms ? DateTimeOffset.UtcNow : null,
         };
 
         var result = password is null ? await users.CreateAsync(user) : await users.CreateAsync(user, password);

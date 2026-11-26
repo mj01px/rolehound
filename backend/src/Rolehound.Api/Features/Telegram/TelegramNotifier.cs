@@ -91,7 +91,7 @@ public sealed class TelegramNotifier(RolehoundDbContext db, TelegramClient teleg
                 .Select(g =>
                 {
                     var search = g.GroupBy(r => r.Company).OrderByDescending(c => c.Count()).First().Key;
-                    return (Name: labels.GetValueOrDefault(g.Key) ?? search, Search: search, Count: g.Count());
+                    return (Name: labels.GetValueOrDefault(g.Key) ?? search, TargetId: g.Key, Count: g.Count());
                 })
                 .OrderByDescending(c => c.Count)
                 .ToList();
@@ -101,7 +101,7 @@ public sealed class TelegramNotifier(RolehoundDbContext db, TelegramClient teleg
             foreach (var company in companies.Take(MaxJobsPerMessage))
             {
                 text.Append(Br, $"\n<b>{TelegramEndpoints.Html(company.Name)}</b>: {(company.Count == 1 ? "1 vaga nova" : $"{company.Count} vagas novas")} para você");
-                buttons.Add([new TelegramButton($"Ver {Short(company.Name)}", Url: $"{BaseUrl}/?busca={Uri.EscapeDataString(company.Search)}")]);
+                buttons.Add([new TelegramButton($"Ver {Short(company.Name)}", Url: $"{BaseUrl}/empresas/{company.TargetId}")]);
             }
 
             await telegram.SendAsync(link.ChatId, text.ToString(), buttons, ct);
@@ -127,6 +127,26 @@ public sealed class TelegramNotifier(RolehoundDbContext db, TelegramClient teleg
             : null;
         var text = $"<b>{TelegramEndpoints.Html(Collection.CollectionMessages.Title(request, name))}</b>\n{TelegramEndpoints.Html(Collection.CollectionMessages.Detail(request))}";
         await telegram.SendAsync(link.ChatId, text, [[new TelegramButton("Abrir no Rolehound", Url: $"{BaseUrl}{Collection.CollectionMessages.Link(request)}")]], ct);
+    }
+
+    /// <summary>Tells the people who asked for a platform that it can be followed now.</summary>
+    public async Task NotifyConnectorReadyAsync(string platform, IReadOnlyCollection<Guid> people, CancellationToken ct)
+    {
+        if (!options.Value.Enabled || people.Count == 0)
+        {
+            return;
+        }
+
+        var hosts = await db.ConnectorRequests.AsNoTracking()
+            .Where(r => people.Contains(r.UserId) && r.Platform == platform && r.Announced)
+            .Select(r => new { r.UserId, r.Host })
+            .ToListAsync(ct);
+        foreach (var link in await db.TelegramLinks.AsNoTracking().Where(l => people.Contains(l.UserId)).ToListAsync(ct))
+        {
+            var mine = hosts.Where(h => h.UserId == link.UserId).Select(h => h.Host).Distinct().ToList();
+            var text = $"<b>{TelegramEndpoints.Html(Companies.ConnectorRequestEndpoints.ReadyTitle(platform))}</b>\n{TelegramEndpoints.Html(Companies.ConnectorRequestEndpoints.ReadyDetail(mine))}";
+            await telegram.SendAsync(link.ChatId, text, [[new TelegramButton("Abrir Empresas", Url: $"{BaseUrl}/empresas")]], ct);
+        }
     }
 
     /// <summary>FR-NOT-07: tells every admin on Telegram about sources whose incident just opened.</summary>

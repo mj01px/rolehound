@@ -326,6 +326,15 @@ namespace Rolehound.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("security_stamp");
 
+                    b.Property<DateTimeOffset?>("TermsAcceptedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("terms_accepted_at");
+
+                    b.Property<string>("TermsVersion")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("terms_version");
+
                     b.Property<bool>("TwoFactorEnabled")
                         .HasColumnType("boolean")
                         .HasColumnName("two_factor_enabled");
@@ -442,10 +451,19 @@ namespace Rolehound.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("encrypted_key");
 
+                    b.Property<string>("EncryptedManagementKey")
+                        .HasColumnType("text")
+                        .HasColumnName("encrypted_management_key");
+
                     b.Property<string>("KeyHint")
                         .HasMaxLength(4)
                         .HasColumnType("character varying(4)")
                         .HasColumnName("key_hint");
+
+                    b.Property<string>("ManagementKeyHint")
+                        .HasMaxLength(4)
+                        .HasColumnType("character varying(4)")
+                        .HasColumnName("management_key_hint");
 
                     b.Property<string>("PitchAndAtsModel")
                         .HasMaxLength(120)
@@ -518,43 +536,6 @@ namespace Rolehound.Api.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_ai_usage_user_id_at");
 
                     b.ToTable("ai_usage", (string)null);
-                });
-
-            modelBuilder.Entity("Rolehound.Api.Features.Ai.SuggestedModelsRow", b =>
-                {
-                    b.Property<int>("Id")
-                        .HasColumnType("integer")
-                        .HasColumnName("id");
-
-                    b.Property<string>("PitchAndAts")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)")
-                        .HasColumnName("pitch_and_ats");
-
-                    b.Property<string>("ProfileAndFix")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)")
-                        .HasColumnName("profile_and_fix");
-
-                    b.Property<string>("Resume")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)")
-                        .HasColumnName("resume");
-
-                    b.Property<DateTimeOffset>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("updated_at");
-
-                    b.HasKey("Id")
-                        .HasName("pk_suggested_models");
-
-                    b.ToTable("suggested_models", null, t =>
-                        {
-                            t.HasCheckConstraint("ck_suggested_models_single_row", "id = 1");
-                        });
                 });
 
             modelBuilder.Entity("Rolehound.Api.Features.Ats.AtsReport", b =>
@@ -975,6 +956,10 @@ namespace Rolehound.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<bool>("Announced")
+                        .HasColumnType("boolean")
+                        .HasColumnName("announced");
+
                     b.Property<string>("Host")
                         .IsRequired()
                         .HasMaxLength(255)
@@ -987,9 +972,24 @@ namespace Rolehound.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(40)")
                         .HasColumnName("platform");
 
+                    b.Property<string>("Reason")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("reason");
+
                     b.Property<DateTimeOffset>("RequestedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("requested_at");
+
+                    b.Property<DateTimeOffset?>("ResolvedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("resolved_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
 
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid")
@@ -1001,8 +1001,8 @@ namespace Rolehound.Api.Infrastructure.Persistence.Migrations
                     b.HasIndex("Platform")
                         .HasDatabaseName("ix_connector_requests_platform");
 
-                    b.HasIndex("UserId")
-                        .HasDatabaseName("ix_connector_requests_user_id");
+                    b.HasIndex("UserId", "Status")
+                        .HasDatabaseName("ix_connector_requests_user_id_status");
 
                     b.ToTable("connector_requests", (string)null);
                 });

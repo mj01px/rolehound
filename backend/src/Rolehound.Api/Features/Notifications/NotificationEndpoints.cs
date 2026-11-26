@@ -116,6 +116,22 @@ internal static class NotificationEndpoints
             result.Add(new Notification($"collection:{request.Id}", "collection", CollectionMessages.Title(request, name), CollectionMessages.Detail(request), CollectionMessages.Link(request)));
         }
 
+        // Platforms this person asked for that can be followed now.
+        var announcedSince = time.GetUtcNow() - Companies.ConnectorRequestEndpoints.AnnouncedFor;
+        var ready = await db.ConnectorRequests.AsNoTracking()
+            .Where(r => r.UserId == userId && r.Announced && r.ResolvedAt > announcedSince)
+            .Select(r => new { r.Platform, r.Host, r.ResolvedAt })
+            .ToListAsync(ct);
+        foreach (var platform in ready.GroupBy(r => r.Platform))
+        {
+            result.Add(new Notification(
+                $"connector:{platform.Key}:{platform.Max(r => r.ResolvedAt)!.Value.ToUnixTimeSeconds()}",
+                "connector",
+                Companies.ConnectorRequestEndpoints.ReadyTitle(platform.Key),
+                Companies.ConnectorRequestEndpoints.ReadyDetail(platform.Select(r => r.Host).Distinct().ToList()),
+                "/empresas"));
+        }
+
         if (principal.IsInRole(nameof(Accounts.UserRole.Admin)))
         {
             var troubled = await db.SourceTargets.AsNoTracking()
@@ -141,7 +157,7 @@ internal static class NotificationEndpoints
                 "company",
                 $"{news.Name}: {(news.Count == 1 ? "1 vaga nova" : $"{news.Count} vagas novas")} para você",
                 "Da empresa que você segue, combinando com o seu perfil, desde a sua última visita.",
-                $"/?busca={Uri.EscapeDataString(news.Search)}"));
+                $"/empresas/{news.TargetId}"));
         }
 
         var ids = result.Select(n => n.Id).ToList();

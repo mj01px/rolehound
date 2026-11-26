@@ -45,6 +45,7 @@ app.MapDossierEndpoints();
 app.MapScoreProfileEndpoints();
 app.MapSourceEndpoints();
 app.MapCompanyEndpoints();
+app.MapConnectorRequestEndpoints();
 app.MapJobEndpoints();
 app.MapFunnelEndpoints();
 app.MapPitchEndpoints();
@@ -54,7 +55,6 @@ app.MapTailoredResumeEndpoints();
 app.MapAccuracyEndpoints();
 app.MapNotificationEndpoints();
 app.MapTelegramEndpoints();
-app.MapSuggestedModelsEndpoints();
 app.MapTaskEndpoints(app.Configuration);
 
 await PrepareDatabaseAsync(app);

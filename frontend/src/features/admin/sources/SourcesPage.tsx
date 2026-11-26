@@ -5,7 +5,10 @@ import { Alert, Notice } from '../../../ui/Alert'
 import { Button } from '../../../ui/Button'
 import { Modal, ModalHead } from '../../../ui/Modal'
 import { MoreMenu } from '../../../ui/MoreMenu'
-import { kindLabels, kinds, plural, useCollections, useConnectorRequests, useRemoveSource, useRunNow, useSourcesStatus, useTargets, useToggleSource, when, type SourceKind, type SourceTarget } from './api'
+import { Pager } from '../../../ui/Pager'
+import { Select } from '../../../ui/Select'
+import { pageOf } from '../../../ui/paging'
+import { kindLabels, kinds, plural, useCollections, useRemoveSource, useRunNow, useSourcesStatus, useTargets, useToggleSource, when, type SourceKind, type SourceTarget } from './api'
 import { AddSourceDialog } from './AddSourceDialog'
 import styles from './sources.module.css'
 
@@ -20,6 +23,8 @@ const searchHint: Record<SourceKind, string> = {
   careersite: 'Buscar site',
 }
 
+const PER_PAGE = 10
+
 const normalize = (text: string) => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
 const clock = (value: string) => new Date(value).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
 
@@ -31,6 +36,7 @@ export function SourcesPage() {
   const run = useRunNow()
   const [kind, setKind] = useState<SourceKind>('inhire')
   const [query, setQuery] = useState('')
+  const [page, setPage] = useState(0)
   const [adding, setAdding] = useState(false)
   const [added, setAdded] = useState<string | null>(null)
 
@@ -45,6 +51,7 @@ export function SourcesPage() {
     const words = normalize(query.trim())
     return all.filter((target) => target.source === kind && (!words || normalize(`${target.label ?? ''} ${target.key}`).includes(words)))
   }, [all, kind, query])
+  const paged = pageOf(shown, page, PER_PAGE)
 
   return (
     <div className={styles.page}>
@@ -111,37 +118,37 @@ export function SourcesPage() {
         </div>
       </section>
 
-      <div className={styles.tabsRow}>
-        <div role="tablist" aria-label="Tipo de fonte" className={styles.tabs}>
-          {kinds.map((value) => (
-            <button
-              key={value}
-              type="button"
-              role="tab"
-              id={`tab-${value}`}
-              aria-selected={kind === value}
-              aria-controls="sources-panel"
-              className={kind === value ? `${styles.tab} ${styles.tabOn}` : styles.tab}
-              onClick={() => {
-                setKind(value)
-                setQuery('')
-              }}
-            >
-              {kindLabels[value]}
-              <span className={styles.tabCount}>{counts[value]}</span>
-            </button>
-          ))}
-        </div>
+      <div className={styles.filtersRow}>
+        <Select
+          variant="compact"
+          label="Tipo de fonte"
+          value={kind}
+          options={kinds.map((value) => ({ value, label: `${kindLabels[value]} (${counts[value]})` }))}
+          onChange={(value) => {
+            setKind(value)
+            setQuery('')
+            setPage(0)
+          }}
+        />
         <label className={styles.search}>
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
             <circle cx="11" cy="11" r="7" />
             <path d="m20 20-3.5-3.5" />
           </svg>
-          <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={searchHint[kind]} aria-label={searchHint[kind]} />
+          <input
+            type="search"
+            value={query}
+            onChange={(event) => {
+              setQuery(event.target.value)
+              setPage(0)
+            }}
+            placeholder={searchHint[kind]}
+            aria-label={searchHint[kind]}
+          />
         </label>
       </div>
 
-      <div role="tabpanel" id="sources-panel" aria-labelledby={`tab-${kind}`} className={styles.panel}>
+      <div id="sources-panel" aria-label={`Fontes do ${kindLabels[kind]}`} className={styles.panel}>
         {kind === 'gupy' && (
           <p className={styles.panelNote}>
             Os termos de busca vêm dos perfis de score de quem usa o app; um termo que ninguém usa mais fica pausado. As empresas da Gupy (empresa.gupy.io) entram por Adicionar fonte ou pela página Empresas.
@@ -169,7 +176,7 @@ export function SourcesPage() {
                 </tr>
               </thead>
               <tbody>
-                {shown.map((target) => (
+                {paged.items.map((target) => (
                   <Row key={target.id} target={target} />
                 ))}
               </tbody>
@@ -179,12 +186,11 @@ export function SourcesPage() {
         )}
         {targets.data && counts[kind] > 0 && (
           <div className={styles.panelFoot}>
-            {query.trim() ? `${shown.length} de ${counts[kind]}` : plural(counts[kind], kind === 'gupy' ? 'termo' : 'fonte', kind === 'gupy' ? 'termos' : 'fontes')}
+            <span>{query.trim() ? `${shown.length} de ${counts[kind]}` : plural(counts[kind], kind === 'gupy' ? 'termo' : 'fonte', kind === 'gupy' ? 'termos' : 'fontes')}</span>
+            <Pager page={paged.shown} pages={paged.pages} onChange={setPage} label={`Páginas de ${kindLabels[kind]}`} />
           </div>
         )}
       </div>
-
-      <ConnectorRequests />
 
       {adding && (
         <AddSourceDialog
@@ -194,6 +200,7 @@ export function SourcesPage() {
             setAdding(false)
             setAdded(target.label ?? target.key)
             setKind(target.source as SourceKind)
+            setPage(0)
           }}
         />
       )}
@@ -280,25 +287,3 @@ function Row({ target }: { target: SourceTarget }) {
 }
 
 /** Platforms people asked for when following companies Rolehound cannot read yet. */
-function ConnectorRequests() {
-  const requests = useConnectorRequests()
-  if (!requests.data || requests.data.length === 0) return null
-  return (
-    <section aria-labelledby="requests-title" className={styles.panel}>
-      <h2 id="requests-title" className={styles.requestsTitle}>
-        Pedidos de conector
-      </h2>
-      <p className={styles.panelNote}>Quando alguém tenta seguir uma empresa num site que o Rolehound ainda não lê, o pedido fica aqui. Ajuda a decidir o próximo conector.</p>
-      <ul className={styles.requests}>
-        {requests.data.map((item) => (
-          <li key={item.platform} className={styles.request}>
-            <span className={styles.nameMain}>{item.platform}</span>
-            <span className={styles.muted}>
-              {plural(item.requests, 'pedido', 'pedidos')} de {plural(item.people, 'pessoa', 'pessoas')} · último {when(item.lastAt)}
-            </span>
-          </li>
-        ))}
-      </ul>
-    </section>
-  )
-}

@@ -44,16 +44,10 @@ export const icons = {
       <path d="M4 5.5v6c0 1.4 3.6 2.5 8 2.5s8-1.1 8-2.5v-6M4 11.5v6c0 1.4 3.6 2.5 8 2.5s8-1.1 8-2.5v-6" />
     </>,
   ),
-  accuracy: icon(
+  connectors: icon(
     <>
-      <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
-    </>,
-  ),
-  models: icon(
-    <>
-      <rect x="6" y="6" width="12" height="12" rx="2" />
-      <rect x="9.5" y="9.5" width="5" height="5" rx="1" />
-      <path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4" />
+      <path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0V8z" />
+      <path d="M12 17v4" />
     </>,
   ),
   settings: icon(
