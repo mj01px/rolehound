@@ -5,13 +5,20 @@ scheduler and daily backups (`compose.yaml`). The web app runs on Cloudflare
 Pages. CI builds the API image and pushes it to the GitHub Container Registry,
 so the VM never compiles .NET.
 
+No custom domain is needed. The browser only talks to the Pages site; a Pages
+Function forwards `/api/*` to the VM, so the session cookie stays first party.
+The VM gets a free DuckDNS name for its HTTPS certificate.
+
 ```
-browser ── app.example.com (Cloudflare Pages)
-   └────── api.example.com ── Caddy ── API ── PostgreSQL
-                                        └── scheduler, backup (same VM)
+browser ── rolehound.pages.dev (Cloudflare Pages)
+              └── /api/* (Pages Function, shared secret)
+                    └── rolehound-api.duckdns.org ── Caddy ── API ── PostgreSQL
+                                                             └── scheduler, backup (same VM)
+Telegram ──────────── rolehound-api.duckdns.org/telegram/webhook
 ```
 
-Replace `example.com` with your domain throughout.
+Replace `rolehound.pages.dev` and `rolehound-api.duckdns.org` with your names
+throughout.
 
 ## 1. Google Cloud
 
@@ -38,8 +45,14 @@ Replace `example.com` with your domain throughout.
 
 ## 2. The VM
 
+SSH goes through Identity-Aware Proxy only: port 22 is closed to the internet
+and open to Google's IAP range, and `gcloud` asks for your Google account.
+
 ```bash
-gcloud compute ssh rolehound --zone=us-central1-a
+gcloud compute firewall-rules create rolehound-ssh-iap \
+  --allow=tcp:22 --source-ranges=35.235.240.0/20
+gcloud compute firewall-rules delete default-allow-ssh default-allow-rdp
+gcloud compute ssh rolehound --zone=us-central1-a --tunnel-through-iap
 
 # 2 GB of swap: 1 GB of RAM is tight when a PDF is being rendered.
 sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile
@@ -77,8 +90,14 @@ base64 -w0 dp.pfx   # value of DataProtection__CertificateBase64
 rm dp.key dp.crt    # keep dp.pfx outside the VM
 ```
 
-**Email.** Create a Brevo account, verify the sender address, and use the SMTP
-login and key from Brevo › SMTP & API. Port 2525.
+**Proxy secret.** `PROXY_SECRET` is a random value (command above). The same
+value goes into the Cloudflare Pages project (section 5).
+
+**Email.** Use a Gmail account made for the app. Turn on 2-Step Verification,
+create an app password (Google Account › Security › App passwords), and fill
+`Email__SmtpUser` and `Email__From` with the address and `Email__SmtpPassword`
+with the app password. Host `smtp.gmail.com`, port 587 (STARTTLS); Google
+Cloud blocks only port 25.
 
 **Telegram (optional).** Talk to @BotFather, send `/newbot`, and put the token
 and the bot's username in `.env`. `Telegram__WebhookSecret` is any random value
@@ -89,17 +108,26 @@ of letters, digits, `_` and `-`. The API registers the webhook when it starts.
 1. After CI has pushed the image once, make it public so the VM can pull it
    without credentials: GitHub › Packages › `rolehound-api` › Package settings ›
    Change visibility › Public. The code is already public, so nothing new is exposed.
-2. Point `api.example.com` (A record) to the VM's static address.
-3. Start everything; Caddy obtains the HTTPS certificate on first request:
+2. Sign in at https://www.duckdns.org, create the subdomain (for example
+   `rolehound-api`) and set its address to the VM's static address.
+   `duckdns.org` is on the Public Suffix List, so Let's Encrypt treats each
+   subdomain as its own domain.
+3. Set `API_TAG` in `.env` to the full SHA of the commit CI published (GitHub ›
+   Actions › the run's "Publish API image" job). The API runs exactly that build.
+4. Start everything; Caddy obtains the HTTPS certificate on first request:
 
    ```bash
-   docker compose pull
+   docker compose pull --ignore-buildable
+   docker compose build scheduler
    docker compose up -d
    docker compose ps
-   curl -s https://api.example.com/health/ready
+   curl -s https://rolehound-api.duckdns.org/health/ready
    ```
 
-4. The first admin (`Admin__Email`) receives an access link by email.
+   Any other path called directly returns 404: only the Pages proxy may reach
+   the API.
+
+5. The first admin (`Admin__Email`) receives an access link by email.
 
 ## 5. Web app on Cloudflare Pages
 
@@ -110,22 +138,36 @@ Create a Pages project from the GitHub repository:
 | Root directory | `frontend` |
 | Build command | `npm ci && npm run build` |
 | Output directory | `dist` |
-| Environment variable | `VITE_API_URL=https://api.example.com` |
+| Variable | `API_ORIGIN=https://rolehound-api.duckdns.org` |
+| Secret | `PROXY_SECRET`, the same value as in `.env` (type Secret) |
 
-Node comes from `frontend/.nvmrc`. Add the custom domain `app.example.com`.
-`Web__BaseUrl` in `.env` must be exactly that address (CORS and email links).
-After the first deploy, open a deep link such as `https://app.example.com/funil`
-directly to confirm Pages serves the app for every path.
+Do not set `VITE_API_URL`: the app calls `/api` on its own site, and
+`frontend/functions/api/[[path]].ts` forwards it to the VM. Node comes from
+`frontend/.nvmrc`. `Web__BaseUrl` in `.env` must be exactly the Pages address
+(CORS and email links). Pages Functions share the Workers Free quota of
+100,000 requests a day; static files do not count.
+
+After the first deploy, open a deep link such as
+`https://rolehound.pages.dev/funil` directly to confirm Pages serves the app
+for every path, then sign in to confirm the proxy and the session cookie.
 
 ## Updating
 
+Wait for CI's "Publish API image" job on the commit, then on the VM:
+
 ```bash
 cd ~/rolehound && git pull
-cd deploy && docker compose pull && docker compose up -d
+cd deploy
+sed -i "s/^API_TAG=.*/API_TAG=$(git rev-parse HEAD)/" .env
+docker compose pull --ignore-buildable && docker compose build scheduler && docker compose up -d
 ```
 
-Migrations run when the API starts. To pin a version, set `API_TAG` in `.env`
-to a commit SHA that CI built.
+`--ignore-buildable` skips the scheduler image, which is built on the VM. Caddy
+reads its configuration at start, so after a change to `Caddyfile` also run
+`docker compose restart caddy`.
+
+Migrations run when the API starts. To roll back, set `API_TAG` to the previous
+SHA and run `docker compose up -d` again (a migration that already ran stays).
 
 ## Scheduled tasks
 
@@ -143,7 +185,8 @@ Logs: `docker compose logs scheduler`.
 
 The `backup` service writes `rolehound-YYYY-MM-DD.dump` at 04:00 into the
 `backups` volume and keeps 7 days. These copies live on the same disk as the
-database, so also copy one off the VM now and then:
+database, so also copy one off the VM now and then. A deleted account stays in
+these dumps until they rotate out, 7 days at most:
 
 ```bash
 docker compose cp backup:/backups ./backups-copy
@@ -160,5 +203,5 @@ docker compose exec -T postgres pg_restore -U rolehound -d rolehound --clean --i
 ```bash
 docker compose ps                        # all services healthy
 docker stats --no-stream                 # memory per container
-curl -s https://api.example.com/health/ready
+curl -s https://rolehound-api.duckdns.org/health/ready
 ```

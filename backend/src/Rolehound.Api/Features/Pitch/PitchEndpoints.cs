@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Rolehound.Api.Features.Ai;
 using Rolehound.Api.Infrastructure.Http;
+using Rolehound.Api.Features.Jobs;
 using Rolehound.Api.Infrastructure.Persistence;
 
 namespace Rolehound.Api.Features.Pitch;
@@ -83,12 +84,12 @@ internal static class PitchEndpoints
         var messages = new List<ChatMessage>
         {
             new("system", Instructions(language)),
-            new("user", $"<dossier>\n{Excerpt(dossier.Content)}\n</dossier>"),
-            new("user", $"<job>\nTitle: {job.Title}\nCompany: {job.Company}\nLocation: {job.Location}\n\n{Cut(job.Description, MaxJobText)}\n</job>"),
+            new("user", PromptBlock.Wrap("dossier", Excerpt(dossier.Content))),
+            new("user", PromptBlock.Wrap("job", $"Title: {job.Title}\nCompany: {job.Company}\nLocation: {job.Location}\n\n{Cut(job.Description, MaxJobText)}")),
         };
         if (!string.IsNullOrEmpty(instruction))
         {
-            messages.Add(new("user", $"<style_request>\n{instruction}\n</style_request>"));
+            messages.Add(new("user", PromptBlock.Wrap("style_request", instruction)));
         }
 
         AiAnswer answer;
@@ -134,10 +135,7 @@ internal static class PitchEndpoints
     }
 
     private static Task<bool> CanSeeAsync(RolehoundDbContext db, Guid userId, Guid jobId, CancellationToken ct) =>
-        db.UserJobs.AnyAsync(
-            u => u.UserId == userId && u.JobId == jobId
-                && (u.IsRelevant || u.AddedByUser || db.Applications.Any(a => a.UserId == userId && a.JobId == jobId)),
-            ct);
+        JobAccess.Usable(db, userId, jobId).AnyAsync(ct);
 
     private static string Excerpt(string dossier)
     {

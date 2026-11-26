@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Rolehound.Api.Infrastructure.Http;
+using Rolehound.Api.Features.Jobs;
 using Rolehound.Api.Infrastructure.Persistence;
 
 namespace Rolehound.Api.Features.TailoredResume;
@@ -63,10 +64,7 @@ internal static class TailoredResumeEndpoints
         }
 
         var userId = principal.GetUserId();
-        var visible = await db.UserJobs.AnyAsync(
-            u => u.UserId == userId && u.JobId == jobId
-                && (u.IsRelevant || u.AddedByUser || db.Applications.Any(a => a.UserId == userId && a.JobId == jobId)),
-            ct);
+        var visible = await JobAccess.Usable(db, userId, jobId).AnyAsync(ct);
         if (!visible)
         {
             return Problems.NotFound("Vaga não encontrada.");
@@ -85,7 +83,15 @@ internal static class TailoredResumeEndpoints
 
         var generation = new ResumeGeneration { UserId = userId, JobId = jobId, Language = language, Status = GenerationStatus.Queued, CreatedAt = time.GetUtcNow() };
         db.ResumeGenerations.Add(generation);
-        await db.SaveChangesAsync(ct);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is Npgsql.PostgresException { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation })
+        {
+            // A parallel request queued one between the check above and this insert.
+            return Problems.Conflict("generation_in_progress", "Já tem um currículo sendo gerado. Espere ele terminar.");
+        }
         return TypedResults.Accepted($"/resumes/{generation.Id}", ToResponse(generation, withReview: false));
     }
 
