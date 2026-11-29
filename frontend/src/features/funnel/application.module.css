@@ -567,14 +567,10 @@
   outline-offset: 2px;
 }
 
-/* Centered under the ⋯ button. */
+/* Under the ⋯ button; its place on screen comes from MoreMenu. */
 .menu {
-  position: absolute;
-  top: calc(100% + 6px);
-  left: 50%;
-  translate: -50% 0;
+  position: fixed;
   z-index: 30;
-  width: 260px;
   padding: 4px;
   box-sizing: border-box;
   border: 1px solid var(--border);
@@ -665,15 +661,6 @@
 @media (prefers-reduced-motion: reduce) {
   .menu {
     animation: none;
-  }
-}
-
-/* Phones: the button sits at the screen's edge, so the menu lines up with it instead. */
-@media (max-width: 768px) {
-  .menu {
-    left: auto;
-    right: 0;
-    translate: none;
   }
 }
 

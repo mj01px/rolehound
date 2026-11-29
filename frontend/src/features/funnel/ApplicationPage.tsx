@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent } from 'react'
+import { createPortal } from 'react-dom'
 import { Link, useNavigate, useParams } from 'react-router'
 import { ApiError, errorMessage } from '../../lib/api'
 import { Alert } from '../../ui/Alert'
@@ -606,7 +607,14 @@ interface MenuItem {
   run: () => void
 }
 
-/** "⋯" beside the original posting: close the process (or reopen it) and leave the funnel. */
+const MENU_WIDTH = 260
+const MENU_EDGE = 8
+
+/**
+ * "⋯" beside the original posting: close the process (or reopen it) and leave the funnel.
+ * The menu renders on the page with a fixed position kept on screen: on phones the
+ * header wraps and the button can sit at either edge.
+ */
 function MoreMenu({
   id,
   status,
@@ -622,6 +630,7 @@ function MoreMenu({
 }) {
   const [open, setOpen] = useState(false)
   const [confirmLeave, setConfirmLeave] = useState(false)
+  const [place, setPlace] = useState<CSSProperties>({})
   const wrap = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const list = useRef<HTMLDivElement>(null)
@@ -637,14 +646,31 @@ function MoreMenu({
     { key: 'leave', label: 'Tirar do funil', hint: 'Apaga a candidatura e o histórico', danger: true, run: () => setConfirmLeave(true) },
   ]
 
+  useLayoutEffect(() => {
+    if (!open || !trigger.current) return
+    const rect = trigger.current.getBoundingClientRect()
+    const width = Math.min(MENU_WIDTH, window.innerWidth - 2 * MENU_EDGE)
+    const centered = rect.left + rect.width / 2 - width / 2
+    const left = Math.min(Math.max(MENU_EDGE, centered), window.innerWidth - width - MENU_EDGE)
+    setPlace({ top: rect.bottom + 6, left, width })
+  }, [open])
+
   useEffect(() => {
     if (!open) return
     list.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus()
     const onPointer = (event: PointerEvent) => {
-      if (!wrap.current?.contains(event.target as Node)) setOpen(false)
+      const target = event.target as Node
+      if (!wrap.current?.contains(target) && !list.current?.contains(target)) setOpen(false)
     }
+    const onMove = () => setOpen(false)
     document.addEventListener('pointerdown', onPointer)
-    return () => document.removeEventListener('pointerdown', onPointer)
+    window.addEventListener('resize', onMove)
+    window.addEventListener('scroll', onMove, true)
+    return () => {
+      document.removeEventListener('pointerdown', onPointer)
+      window.removeEventListener('resize', onMove)
+      window.removeEventListener('scroll', onMove, true)
+    }
   }, [open])
 
   const close = () => {
@@ -684,27 +710,29 @@ function MoreMenu({
           <circle cx="19" cy="12" r="1.7" />
         </svg>
       </button>
-      {open && (
-        <div ref={list} role="menu" aria-label="Mais ações" className={styles.menu} onKeyDown={onMenuKey}>
-          {items.map((item) => (
-            <div key={item.key}>
-              {item.danger && <div className={styles.menuSeparator} role="separator" />}
-              <button
-                type="button"
-                role="menuitem"
-                className={item.danger ? `${styles.menuItem} ${styles.menuDanger}` : styles.menuItem}
-                onClick={() => {
-                  setOpen(false)
-                  item.run()
-                }}
-              >
-                <span>{item.label}</span>
-                {item.hint && <span className={styles.menuHint}>{item.hint}</span>}
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
+      {open &&
+        createPortal(
+          <div ref={list} role="menu" aria-label="Mais ações" className={styles.menu} style={place} onKeyDown={onMenuKey}>
+            {items.map((item) => (
+              <div key={item.key}>
+                {item.danger && <div className={styles.menuSeparator} role="separator" />}
+                <button
+                  type="button"
+                  role="menuitem"
+                  className={item.danger ? `${styles.menuItem} ${styles.menuDanger}` : styles.menuItem}
+                  onClick={() => {
+                    setOpen(false)
+                    item.run()
+                  }}
+                >
+                  <span>{item.label}</span>
+                  {item.hint && <span className={styles.menuHint}>{item.hint}</span>}
+                </button>
+              </div>
+            ))}
+          </div>,
+          document.body,
+        )}
       {confirmLeave && <LeaveDialog id={id} onClose={() => setConfirmLeave(false)} />}
     </div>
   )
