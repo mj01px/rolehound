@@ -8,7 +8,7 @@ namespace Rolehound.Api.Tests.Infrastructure;
 /// <summary>Records what would go to Telegram.</summary>
 public sealed class FakeTelegram() : TelegramClient(new HttpClient(), Options.Create(new TelegramOptions()), NullLogger<TelegramClient>.Instance)
 {
-    public sealed record Sent(long ChatId, string Html, IReadOnlyList<IReadOnlyList<TelegramButton>>? Buttons);
+    public sealed record Sent(long ChatId, string Html, IReadOnlyList<IReadOnlyList<TelegramButton>>? Buttons, string? Photo = null);
 
     public ConcurrentQueue<Sent> Messages { get; } = new();
 
@@ -23,6 +23,12 @@ public sealed class FakeTelegram() : TelegramClient(new HttpClient(), Options.Cr
     public override Task<bool> SendAsync(long chatId, string html, IReadOnlyList<IReadOnlyList<TelegramButton>>? buttons, CancellationToken ct)
     {
         Messages.Enqueue(new Sent(chatId, html, buttons));
+        return Task.FromResult(true);
+    }
+
+    public override Task<bool> SendPhotoAsync(long chatId, string photoUrl, string html, IReadOnlyList<IReadOnlyList<TelegramButton>>? buttons, CancellationToken ct)
+    {
+        Messages.Enqueue(new Sent(chatId, html, buttons, photoUrl));
         return Task.FromResult(true);
     }
 

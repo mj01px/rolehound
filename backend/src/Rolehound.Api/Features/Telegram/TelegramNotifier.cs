@@ -5,19 +5,34 @@ using Microsoft.Extensions.Options;
 using Rolehound.Api.Features.Funnel;
 using Rolehound.Api.Infrastructure;
 using Rolehound.Api.Infrastructure.Persistence;
+using Rolehound.Scoring;
 
 namespace Rolehound.Api.Features.Telegram;
 
 /// <summary>
-/// The two messages Rolehound sends (PRD 11). They carry job title, company,
-/// score and a link to Rolehound only; never Dossier data (FR-NOT-04).
+/// The messages Rolehound sends (PRD 11). They carry what the job posting says
+/// (title, company, place, work mode, seniority), the score and links to
+/// Rolehound only; never Dossier data (FR-NOT-04). Messages about jobs open
+/// with the Rolehound banner.
 /// </summary>
-public sealed class TelegramNotifier(RolehoundDbContext db, TelegramClient telegram, IOptions<TelegramOptions> options, IOptions<WebOptions> web, TimeProvider time)
+public sealed partial class TelegramNotifier(RolehoundDbContext db, TelegramClient telegram, IOptions<TelegramOptions> options, IOptions<WebOptions> web, TimeProvider time)
 {
     public const int MaxJobsPerMessage = 10;
 
     private const int TitleMax = 150;
     private const int CompanyMax = 80;
+    private const int CardTitleMax = 80;
+    private const int PlaceMax = 40;
+    private const int JobsPerCompany = 3;
+
+    /// <summary>Telegram's limit for a photo caption, in visible characters.</summary>
+    private const int CaptionMax = 1024;
+
+    /// <summary>Room kept for the closing line ("E mais 4 no Rolehound.").</summary>
+    private const int FooterRoom = 60;
+
+    /// <summary>Served by the web app. A new picture gets a new name: Telegram keeps what it fetched from a URL.</summary>
+    private const string BannerPath = "/telegram/banner-v1.png";
 
     private static readonly System.Globalization.CultureInfo Br = System.Globalization.CultureInfo.GetCultureInfo("pt-BR");
 
@@ -35,7 +50,7 @@ public sealed class TelegramNotifier(RolehoundDbContext db, TelegramClient teleg
             var jobs = await db.UserJobs.AsNoTracking()
                 .Where(u => u.UserId == link.UserId && jobIds.Contains(u.JobId) && u.IsHighlight && u.ArchivedAt == null)
                 .Where(u => !db.Applications.Any(a => a.UserId == link.UserId && a.JobId == u.JobId))
-                .Join(db.Jobs.AsNoTracking(), u => u.JobId, j => j.Id, (u, j) => new { j.Id, j.Title, j.Company, u.Score })
+                .Join(db.Jobs.AsNoTracking(), u => u.JobId, j => j.Id, (u, j) => new { j.Id, j.Title, j.Company, j.Location, j.WorkMode, j.Seniority, u.Score })
                 .OrderByDescending(j => j.Score)
                 .ToListAsync(ct);
             if (jobs.Count == 0)
@@ -43,24 +58,28 @@ public sealed class TelegramNotifier(RolehoundDbContext db, TelegramClient teleg
                 continue;
             }
 
-            var text = new StringBuilder($"<b>{(jobs.Count == 1 ? "1 destaque novo" : $"{jobs.Count} destaques novos")}</b>\n");
+            var header = $"<b>{(jobs.Count == 1 ? "1 destaque novo para você" : $"{jobs.Count} destaques novos para você")}</b>";
+            var blocks = new List<string>();
             var buttons = new List<IReadOnlyList<TelegramButton>>();
             foreach (var job in jobs.Take(MaxJobsPerMessage))
             {
-                var company = string.IsNullOrWhiteSpace(job.Company) ? string.Empty : $" · {TelegramEndpoints.Html(Clip(job.Company, CompanyMax))}";
-                text.Append(Br, $"\n<b>{job.Score}</b>  {TelegramEndpoints.Html(Clip(job.Title, TitleMax))}{company}");
+                var number = blocks.Count + 1;
+                var block = $"<b>{number}.</b> {JobLink(job.Id, job.Title)}\n{Facts(job.Company, job.Location, job.WorkMode, job.Seniority)}<b>{job.Score} pontos</b>";
+                if (!Fits(header, blocks, block))
+                {
+                    break;
+                }
+
+                blocks.Add(block);
                 buttons.Add([
-                    new TelegramButton($"Abrir: {Short(job.Title)}", Url: $"{BaseUrl}/vagas/{job.Id}"),
-                    new TelegramButton("Sem interesse", CallbackData: $"archive:{job.Id:N}"),
+                    new TelegramButton($"{number}. Abrir", Url: $"{BaseUrl}/vagas/{job.Id}"),
+                    new TelegramButton($"{number}. Sem interesse", CallbackData: $"archive:{job.Id:N}"),
                 ]);
             }
 
-            if (jobs.Count > MaxJobsPerMessage)
-            {
-                text.Append(Br, $"\n\nE mais {jobs.Count - MaxJobsPerMessage} no Rolehound.");
-            }
-
-            await telegram.SendAsync(link.ChatId, text.ToString(), buttons, ct);
+            var rest = jobs.Count - blocks.Count;
+            buttons.Add([new TelegramButton("Ver todas no Rolehound", Url: $"{BaseUrl}/vagas")]);
+            await SendCardAsync(link.ChatId, Compose(header, blocks, rest > 0 ? $"<i>E mais {rest} no Rolehound.</i>" : null), buttons, ct);
         }
     }
 
@@ -79,9 +98,9 @@ public sealed class TelegramNotifier(RolehoundDbContext db, TelegramClient teleg
             var rows = await db.UserJobs.AsNoTracking()
                 .Where(u => u.UserId == link.UserId && jobIds.Contains(u.JobId) && u.IsRelevant && u.Score > 0 && u.ArchivedAt == null)
                 .Where(u => !db.Applications.Any(a => a.UserId == link.UserId && a.JobId == u.JobId))
-                .Join(db.Jobs.AsNoTracking(), u => u.JobId, j => j.Id, (u, j) => j)
-                .Where(j => j.TargetId != null && followed.Contains(j.TargetId.Value))
-                .Select(j => new { TargetId = j.TargetId!.Value, j.Company })
+                .Join(db.Jobs.AsNoTracking(), u => u.JobId, j => j.Id, (u, j) => new { j, u.Score })
+                .Where(r => r.j.TargetId != null && followed.Contains(r.j.TargetId.Value))
+                .Select(r => new { TargetId = r.j.TargetId!.Value, r.j.Company, r.j.Id, r.j.Title, r.Score })
                 .ToListAsync(ct);
             if (rows.Count == 0)
             {
@@ -94,20 +113,40 @@ public sealed class TelegramNotifier(RolehoundDbContext db, TelegramClient teleg
                 .Select(g =>
                 {
                     var search = g.GroupBy(r => r.Company).OrderByDescending(c => c.Count()).First().Key;
-                    return (Name: labels.GetValueOrDefault(g.Key) ?? search, TargetId: g.Key, Count: g.Count());
+                    var best = g.OrderByDescending(r => r.Score).Select(r => (r.Id, r.Title, r.Score)).ToList();
+                    return (Name: labels.GetValueOrDefault(g.Key) ?? search, TargetId: g.Key, Jobs: best);
                 })
-                .OrderByDescending(c => c.Count)
+                .OrderByDescending(c => c.Jobs.Count)
                 .ToList();
 
-            var text = new StringBuilder("<b>Empresas que você segue</b>\n");
+            const string header = "<b>Novidades das empresas que você segue</b>";
+            var blocks = new List<string>();
             var buttons = new List<IReadOnlyList<TelegramButton>>();
             foreach (var company in companies.Take(MaxJobsPerMessage))
             {
-                text.Append(Br, $"\n<b>{TelegramEndpoints.Html(Clip(company.Name, CompanyMax))}</b>: {(company.Count == 1 ? "1 vaga nova" : $"{company.Count} vagas novas")} para você");
-                buttons.Add([new TelegramButton($"Ver {Short(company.Name)}", Url: $"{BaseUrl}/empresas/{company.TargetId}")]);
+                var count = company.Jobs.Count;
+                var block = new StringBuilder($"<b>{TelegramEndpoints.Html(Clip(company.Name, CompanyMax))}</b> · {(count == 1 ? "1 vaga nova" : $"{count} vagas novas")} para você");
+                foreach (var job in company.Jobs.Take(JobsPerCompany))
+                {
+                    block.Append(Br, $"\n• {JobLink(job.Id, job.Title)} · {job.Score} pts");
+                }
+
+                if (count > JobsPerCompany)
+                {
+                    block.Append(Br, $"\n<i>e mais {count - JobsPerCompany}</i>");
+                }
+
+                if (!Fits(header, blocks, block.ToString()))
+                {
+                    break;
+                }
+
+                blocks.Add(block.ToString());
+                buttons.Add([new TelegramButton($"Ver vagas da {Short(company.Name)}", Url: $"{BaseUrl}/empresas/{company.TargetId}")]);
             }
 
-            await telegram.SendAsync(link.ChatId, text.ToString(), buttons, ct);
+            var rest = companies.Count - blocks.Count;
+            await SendCardAsync(link.ChatId, Compose(header, blocks, rest > 0 ? $"<i>E mais {rest} empresas no Rolehound.</i>" : null), buttons, ct);
         }
     }
 
@@ -128,8 +167,19 @@ public sealed class TelegramNotifier(RolehoundDbContext db, TelegramClient teleg
         var name = request.TargetId is { } targetId
             ? await db.SourceTargets.AsNoTracking().Where(t => t.Id == targetId).Select(t => t.Label ?? t.Key).SingleOrDefaultAsync(ct)
             : null;
-        var text = $"<b>{TelegramEndpoints.Html(Collection.CollectionMessages.Title(request, name))}</b>\n{TelegramEndpoints.Html(Collection.CollectionMessages.Detail(request))}";
-        await telegram.SendAsync(link.ChatId, text, [[new TelegramButton("Abrir no Rolehound", Url: $"{BaseUrl}{Collection.CollectionMessages.Link(request)}")]], ct);
+        var done = request.Status == Collection.CollectionRequestStatus.Done;
+        var text = $"<b>{TelegramEndpoints.Html(Collection.CollectionMessages.Title(request, name))}</b>\n\n{TelegramEndpoints.Html(Collection.CollectionMessages.Detail(request))}";
+        IReadOnlyList<IReadOnlyList<TelegramButton>> buttons = [[new TelegramButton(done ? "Ver no Rolehound" : "Abrir no Rolehound", Url: $"{BaseUrl}{Collection.CollectionMessages.Link(request)}")]];
+
+        // A company read that brought jobs is a message about jobs; the admin's full run and failures stay plain.
+        if (done && request.TargetId is not null)
+        {
+            await SendCardAsync(link.ChatId, text, buttons, ct);
+        }
+        else
+        {
+            await telegram.SendAsync(link.ChatId, text, buttons, ct);
+        }
     }
 
     /// <summary>Tells the people who asked for a platform that it can be followed now.</summary>
@@ -147,7 +197,7 @@ public sealed class TelegramNotifier(RolehoundDbContext db, TelegramClient teleg
         foreach (var link in await ActiveLinks.AsNoTracking().Where(l => people.Contains(l.UserId)).ToListAsync(ct))
         {
             var mine = hosts.Where(h => h.UserId == link.UserId).Select(h => h.Host).Distinct().ToList();
-            var text = $"<b>{TelegramEndpoints.Html(Companies.ConnectorRequestEndpoints.ReadyTitle(platform))}</b>\n{TelegramEndpoints.Html(Companies.ConnectorRequestEndpoints.ReadyDetail(mine))}";
+            var text = $"<b>{TelegramEndpoints.Html(Companies.ConnectorRequestEndpoints.ReadyTitle(platform))}</b>\n\n{TelegramEndpoints.Html(Companies.ConnectorRequestEndpoints.ReadyDetail(mine))}";
             await telegram.SendAsync(link.ChatId, text, [[new TelegramButton("Abrir Empresas", Url: $"{BaseUrl}/empresas")]], ct);
         }
     }
@@ -167,7 +217,7 @@ public sealed class TelegramNotifier(RolehoundDbContext db, TelegramClient teleg
             var text = new StringBuilder("<b>Fontes com problema</b>\n");
             foreach (var target in targets.Take(MaxJobsPerMessage))
             {
-                text.Append(Br, $"\n<b>{TelegramEndpoints.Html(Clip(target.Label ?? target.Key, CompanyMax))}</b>: {TelegramEndpoints.Html(Clip(Collection.SourceHealth.Detail(target.HealthIssue!, target.LastError), TitleMax))}");
+                text.Append(Br, $"\n• <b>{TelegramEndpoints.Html(Clip(target.Label ?? target.Key, CompanyMax))}</b>: {TelegramEndpoints.Html(Clip(Collection.SourceHealth.Detail(target.HealthIssue!, target.LastError), TitleMax))}");
             }
 
             await telegram.SendAsync(link.ChatId, text.ToString(), [[new TelegramButton("Abrir Fontes", Url: $"{BaseUrl}/admin/fontes")]], ct);
@@ -190,7 +240,7 @@ public sealed class TelegramNotifier(RolehoundDbContext db, TelegramClient teleg
             var overdue = await db.Applications.AsNoTracking()
                 .Where(a => a.UserId == link.UserId && a.NextStepOn < today
                     && a.Status != ApplicationStatus.Rejected && a.Status != ApplicationStatus.Withdrawn)
-                .Join(db.Jobs.AsNoTracking(), a => a.JobId, j => j.Id, (a, j) => new { a.Id, j.Title, j.Company, a.NextStep, a.NextStepOn })
+                .Join(db.Jobs.AsNoTracking(), a => a.JobId, j => j.Id, (a, j) => new { a.Id, j.Title, j.Company, a.NextStep, NextStepOn = a.NextStepOn!.Value })
                 .OrderBy(a => a.NextStepOn)
                 .ToListAsync(ct);
 
@@ -203,8 +253,16 @@ public sealed class TelegramNotifier(RolehoundDbContext db, TelegramClient teleg
             var text = new StringBuilder($"<b>{(overdue.Count == 1 ? "1 follow-up atrasado" : $"{overdue.Count} follow-ups atrasados")}</b>\n");
             foreach (var item in overdue.Take(MaxJobsPerMessage))
             {
-                var step = string.IsNullOrWhiteSpace(item.NextStep) ? string.Empty : $": {TelegramEndpoints.Html(Clip(item.NextStep, TitleMax))}";
-                text.Append(Br, $"\n{item.NextStepOn:dd/MM}  {TelegramEndpoints.Html(Clip(item.Title, TitleMax))}{step}");
+                var company = string.IsNullOrWhiteSpace(item.Company) ? string.Empty : $" · {TelegramEndpoints.Html(Clip(item.Company, CompanyMax))}";
+                var late = today.DayNumber - item.NextStepOn.DayNumber;
+                var step = string.IsNullOrWhiteSpace(item.NextStep) ? string.Empty : $"\nPróximo passo: {TelegramEndpoints.Html(Clip(item.NextStep, TitleMax))}";
+                text.Append(Br, $"\n<b><a href=\"{BaseUrl}/funil/{item.Id}\">{TelegramEndpoints.Html(Clip(item.Title, TitleMax))}</a></b>{company}");
+                text.Append(Br, $"\nEra para {item.NextStepOn:dd/MM} ({(late == 1 ? "ontem" : $"há {late} dias")}){step}\n");
+            }
+
+            if (overdue.Count > MaxJobsPerMessage)
+            {
+                text.Append(Br, $"\n<i>E mais {overdue.Count - MaxJobsPerMessage} no funil.</i>");
             }
 
             // A digest that did not reach Telegram is tried again at the next call of the day.
@@ -227,6 +285,65 @@ public sealed class TelegramNotifier(RolehoundDbContext db, TelegramClient teleg
     private IQueryable<TelegramLink> ActiveLinks => db.TelegramLinks.Where(l => db.Users.Any(u => u.Id == l.UserId && u.IsActive));
 
     private static string Short(string title) => Clip(title, 24);
+
+    private string JobLink(Guid id, string title) => $"<a href=\"{BaseUrl}/vagas/{id}\">{TelegramEndpoints.Html(Clip(title, CardTitleMax))}</a>";
+
+    /// <summary>One line with what the posting says about where and how; empty when it says nothing.</summary>
+    private static string Facts(string company, string location, WorkMode workMode, Seniority seniority)
+    {
+        var parts = new List<string>();
+        if (!string.IsNullOrWhiteSpace(company))
+        {
+            parts.Add($"{TelegramEndpoints.Html(Clip(company, CompanyMax))}");
+        }
+
+        if (!string.IsNullOrWhiteSpace(location))
+        {
+            parts.Add($"{TelegramEndpoints.Html(Clip(location, PlaceMax))}");
+        }
+
+        parts.AddRange(new[] { WorkModeLabel(workMode), SeniorityLabel(seniority) }.OfType<string>());
+        return parts.Count == 0 ? string.Empty : $"{string.Join(" · ", parts)}\n";
+    }
+
+    private static string? WorkModeLabel(WorkMode mode) => mode switch
+    {
+        WorkMode.Remote => "Remoto",
+        WorkMode.Hybrid => "Híbrido",
+        WorkMode.Onsite => "Presencial",
+        _ => null,
+    };
+
+    private static string? SeniorityLabel(Seniority seniority) => seniority switch
+    {
+        Seniority.Internship => "Estágio",
+        Seniority.Junior => "Júnior",
+        Seniority.Mid => "Pleno",
+        Seniority.Senior => "Sênior",
+        _ => null,
+    };
+
+    private static string Compose(string header, IEnumerable<string> blocks, string? footer) =>
+        string.Join("\n\n", new[] { header }.Concat(blocks).Concat(footer is null ? [] : [footer]));
+
+    /// <summary>Whether one more block still leaves the caption under Telegram's limit, with room for the closing line.</summary>
+    private static bool Fits(string header, List<string> blocks, string block) =>
+        blocks.Count == 0 || Visible(Compose(header, blocks.Append(block), null)) <= CaptionMax - FooterRoom;
+
+    /// <summary>What Telegram counts in a caption: the text without tags, with entities decoded.</summary>
+    internal static int Visible(string html) => System.Net.WebUtility.HtmlDecode(Tags().Replace(html, string.Empty)).Length;
+
+    [System.Text.RegularExpressions.GeneratedRegex("<[^>]+>")]
+    private static partial System.Text.RegularExpressions.Regex Tags();
+
+    /// <summary>
+    /// A message about jobs: the banner with the text as its caption. When the
+    /// picture does not go through, or the text is too long for a caption, the
+    /// text goes alone so the person still hears about the jobs.
+    /// </summary>
+    private async Task<bool> SendCardAsync(long chatId, string html, IReadOnlyList<IReadOnlyList<TelegramButton>> buttons, CancellationToken ct) =>
+        (Visible(html) <= CaptionMax && await telegram.SendPhotoAsync(chatId, $"{BaseUrl}{BannerPath}", html, buttons, ct))
+        || await telegram.SendAsync(chatId, html, buttons, ct);
 
     /// <summary>
     /// Shortens third-party text so a full message stays far below Telegram's 4096

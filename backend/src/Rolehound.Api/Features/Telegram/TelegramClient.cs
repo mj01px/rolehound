@@ -21,15 +21,23 @@ public partial class TelegramClient(HttpClient http, IOptions<TelegramOptions> o
             ["parse_mode"] = "HTML",
             ["link_preview_options"] = new JsonObject { ["is_disabled"] = true },
         };
-        if (buttons is { Count: > 0 })
-        {
-            body["reply_markup"] = new JsonObject
-            {
-                ["inline_keyboard"] = new JsonArray(buttons.Select(row => (JsonNode)new JsonArray(row.Select(b => (JsonNode)Button(b)).ToArray())).ToArray()),
-            };
-        }
-
+        AddButtons(body, buttons);
         return CallAsync("sendMessage", body, ct);
+    }
+
+    /// <summary>A picture with the message as its caption (at most 1024 visible characters).</summary>
+    /// <returns>Whether Telegram accepted the message.</returns>
+    public virtual Task<bool> SendPhotoAsync(long chatId, string photoUrl, string html, IReadOnlyList<IReadOnlyList<TelegramButton>>? buttons, CancellationToken ct)
+    {
+        var body = new JsonObject
+        {
+            ["chat_id"] = chatId,
+            ["photo"] = photoUrl,
+            ["caption"] = html,
+            ["parse_mode"] = "HTML",
+        };
+        AddButtons(body, buttons);
+        return CallAsync("sendPhoto", body, ct);
     }
 
     public virtual Task<bool> AnswerCallbackAsync(string callbackId, string text, CancellationToken ct) =>
@@ -55,6 +63,17 @@ public partial class TelegramClient(HttpClient http, IOptions<TelegramOptions> o
             // Network errors, the client timeout and anything else: a lost message never breaks the caller.
             LogUnreachable(logger, method, ex);
             return false;
+        }
+    }
+
+    private static void AddButtons(JsonObject body, IReadOnlyList<IReadOnlyList<TelegramButton>>? buttons)
+    {
+        if (buttons is { Count: > 0 })
+        {
+            body["reply_markup"] = new JsonObject
+            {
+                ["inline_keyboard"] = new JsonArray(buttons.Select(row => (JsonNode)new JsonArray(row.Select(b => (JsonNode)Button(b)).ToArray())).ToArray()),
+            };
         }
     }
 
