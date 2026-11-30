@@ -6,7 +6,7 @@ import { Button } from '../../ui/Button'
 import { Select } from '../../ui/Select'
 import { icons } from '../../app/navIcons'
 import { AddLinkDialog } from './AddLinkDialog'
-import { useJobs, type JobFilters, type JobListItem, type JobView } from './api'
+import { useJobs, type JobCity, type JobFilters, type JobListItem, type JobView } from './api'
 import { ago, archiveReasonLabel, seniorityLabels, sourceLabels, workModeLabels } from './labels'
 import styles from './jobs.module.css'
 
@@ -24,6 +24,7 @@ export function JobsPage() {
     source: params.get('fonte') ?? '',
     workMode: params.get('modelo') ?? '',
     seniority: params.get('nivel') ?? '',
+    city: params.get('cidade') ?? '',
   }
   const [search, setSearch] = useState(filters.q)
   const [adding, setAdding] = useState(false)
@@ -42,7 +43,7 @@ export function JobsPage() {
 
   const clearFilters = () => {
     const next = latest()
-    for (const key of ['busca', 'fonte', 'modelo', 'nivel']) next.delete(key)
+    for (const key of ['busca', 'fonte', 'modelo', 'nivel', 'cidade']) next.delete(key)
     setSearch('')
     setParams(next, { replace: true })
   }
@@ -57,7 +58,7 @@ export function JobsPage() {
   const pages = jobs.data?.pages ?? []
   const counts = pages[0]?.counts
   const items = pages.flatMap((page) => page.items)
-  const filtered = Boolean(filters.q || filters.source || filters.workMode || filters.seniority)
+  const filtered = Boolean(filters.q || filters.source || filters.workMode || filters.seniority || filters.city)
   const openId = useMatch('/vagas/:id')?.params.id
   const query = params.toString()
 
@@ -109,6 +110,7 @@ export function JobsPage() {
           <Pill label="Fonte" value={filters.source} options={sourceLabels} onChange={(value) => setParam('fonte', value)} />
           <Pill label="Modelo" value={filters.workMode} options={workModeLabels} onChange={(value) => setParam('modelo', value)} />
           <Pill label="Nível" value={filters.seniority} options={seniorityLabels} onChange={(value) => setParam('nivel', value)} />
+          <CityPill value={filters.city} cities={pages[0]?.cities ?? []} onChange={(value) => setParam('cidade', value)} />
           {filtered && (
             <button type="button" className={styles.clearAll} onClick={clearFilters}>
               Limpar
@@ -198,4 +200,16 @@ function Pill({ label, value, options, onChange }: { label: string; value: strin
       .map(([key, text]) => ({ value: key, label: text })),
   ]
   return <Select variant="pill" label={label} value={value} options={choices} empty="" display={value ? options[value] : label} onChange={onChange} />
+}
+
+/** Cities come from the jobs of the open view, so presencial jobs can be narrowed to where the person lives. */
+function CityPill({ value, cities, onChange }: { value: string; cities: JobCity[]; onChange: (value: string) => void }) {
+  if (cities.length === 0 && !value) return null
+  const known = cities.some((city) => city.name === value)
+  const choices = [
+    { value: '', label: 'Cidade: todas' },
+    ...(value && !known ? [{ value, label: value }] : []),
+    ...cities.map((city) => ({ value: city.name, label: `${city.name} (${city.count})` })),
+  ]
+  return <Select variant="pill" label="Cidade" value={value} options={choices} empty="" display={value || 'Cidade'} onChange={onChange} />
 }

@@ -28,7 +28,10 @@ public sealed record JobListItem(
 
 public sealed record JobCounts(int All, int Highlights, int Archived, int New);
 
-public sealed record JobListResponse(IReadOnlyList<JobListItem> Items, int Total, int Offset, int Limit, JobCounts Counts);
+/// <summary>A city found in the jobs of the open view, with how many of them are there.</summary>
+public sealed record JobCity(string Name, int Count);
+
+public sealed record JobListResponse(IReadOnlyList<JobListItem> Items, int Total, int Offset, int Limit, JobCounts Counts, IReadOnlyList<JobCity> Cities);
 
 public sealed record JobDetailResponse(
     JobListItem Job,
@@ -62,6 +65,10 @@ internal static class JobEndpoints
 {
     public const int DefaultLimit = 50;
     public const int MaxLimit = 100;
+    private const int MaxCities = 200;
+
+    /// <summary>What a location's first part sometimes holds instead of a city.</summary>
+    private static readonly HashSet<string> Countries = new(["BR", "Brasil", "Brazil", "Remoto", "Remote"], StringComparer.OrdinalIgnoreCase);
 
     /// <summary>BR-VIS-03: a visit ends after this long without activity.</summary>
     public static readonly TimeSpan VisitGap = TimeSpan.FromMinutes(20);
@@ -90,6 +97,7 @@ internal static class JobEndpoints
         string? source = null,
         string? workMode = null,
         string? seniority = null,
+        string? city = null,
         int offset = 0,
         int limit = DefaultLimit)
     {
@@ -138,6 +146,15 @@ internal static class JobEndpoints
             _ => Open(filtered),
         };
 
+        // The city list comes from the view with every other filter, so each city shown has jobs.
+        var cities = await CitiesAsync(inView, ct);
+        if (!string.IsNullOrWhiteSpace(city))
+        {
+            var name = EscapeLike(city.Trim());
+            inView = inView.Where(r => EF.Functions.ILike(EF.Functions.Unaccent(r.Job.Location), EF.Functions.Unaccent(name), "\\")
+                || EF.Functions.ILike(EF.Functions.Unaccent(r.Job.Location), EF.Functions.Unaccent(name + ",%"), "\\"));
+        }
+
         var withNew = inView.Select(r => new
         {
             r.Job,
@@ -154,7 +171,7 @@ internal static class JobEndpoints
         var page = await ordered.Skip(offset).Take(limit).ToListAsync(ct);
         var counts = await CountsAsync(visible, since, ct);
 
-        return TypedResults.Ok(new JobListResponse(page.Select(r => ToItem(r.Job, r.User, r.IsNew)).ToList(), total, offset, limit, counts));
+        return TypedResults.Ok(new JobListResponse(page.Select(r => ToItem(r.Job, r.User, r.IsNew)).ToList(), total, offset, limit, counts, cities));
     }
 
     private static async Task<Results<Ok<JobDetailResponse>, ProblemHttpResult>> Detail(
@@ -395,6 +412,44 @@ internal static class JobEndpoints
         user.ArchiveReason);
 
     private static string Lower(string value) => value.ToLowerInvariant();
+
+    /// <summary>
+    /// The cities of the jobs in a view, most jobs first. A location reads
+    /// "City, State, Country"; one without a comma ("BR", "Remoto") names no city.
+    /// Spellings that differ only in case or accents count as one city, shown as
+    /// the most common one (on a tie, the one with accents).
+    /// </summary>
+    private static async Task<List<JobCity>> CitiesAsync(IQueryable<Row> jobs, CancellationToken ct)
+    {
+        var locations = await jobs.GroupBy(r => r.Job.Location).Select(g => new { Location = g.Key, Count = g.Count() }).ToListAsync(ct);
+        return locations
+            .Select(l => (City: CityOf(l.Location), l.Count))
+            .Where(l => l.City is not null)
+            .GroupBy(l => Fold(l.City!))
+            .Select(g => new JobCity(g.GroupBy(l => l.City!).OrderByDescending(s => s.Sum(l => l.Count)).ThenByDescending(s => s.Key.Count(c => c > 127)).First().Key, g.Sum(l => l.Count)))
+            .OrderByDescending(c => c.Count)
+            .ThenBy(c => c.Name, StringComparer.Create(System.Globalization.CultureInfo.GetCultureInfo("pt-BR"), true))
+            .Take(MaxCities)
+            .ToList();
+    }
+
+    internal static string? CityOf(string location)
+    {
+        var comma = location.IndexOf(',', StringComparison.Ordinal);
+        if (comma <= 0)
+        {
+            return null;
+        }
+
+        var city = location[..comma].Trim();
+        return city.Length < 2 || Countries.Contains(city) ? null : city;
+    }
+
+    private static string Fold(string text)
+    {
+        var decomposed = text.ToUpperInvariant().Normalize(System.Text.NormalizationForm.FormD);
+        return new string(decomposed.Where(c => System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c) != System.Globalization.UnicodeCategory.NonSpacingMark).ToArray());
+    }
 
     internal static string EscapeLike(string value) =>
         value.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("%", "\\%", StringComparison.Ordinal).Replace("_", "\\_", StringComparison.Ordinal);
