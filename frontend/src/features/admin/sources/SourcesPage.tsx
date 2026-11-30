@@ -33,6 +33,7 @@ const nameColumn: Record<SourceKind, string> = {
   github: 'Repositório',
   greenhouse: 'Empresa',
   lever: 'Empresa',
+  ashby: 'Empresa',
   workday: 'Empresa',
   careersite: 'Site',
 }
@@ -42,6 +43,7 @@ const searchHint: Record<SourceKind, string> = {
   github: 'Buscar repositório',
   greenhouse: 'Buscar empresa',
   lever: 'Buscar empresa',
+  ashby: 'Buscar empresa',
   workday: 'Buscar empresa',
   careersite: 'Buscar site',
 }

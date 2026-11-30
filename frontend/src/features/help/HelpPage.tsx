@@ -68,7 +68,7 @@ const TOPICS: Topic[] = [
     questions: [
       {
         q: 'De onde vêm as vagas?',
-        a: 'De Gupy, InHire, Greenhouse, Lever, Workday, repositórios de vagas no GitHub e sites de carreira que publicam as vagas no formato que o Google lê. Você também pode adicionar uma vaga por link.',
+        a: 'De Gupy, InHire, Greenhouse, Lever, Ashby, Workday, repositórios de vagas no GitHub e sites de carreira que publicam as vagas no formato que o Google lê. Você também pode adicionar uma vaga por link.',
         keywords: 'fontes gupy linkedin',
       },
       {

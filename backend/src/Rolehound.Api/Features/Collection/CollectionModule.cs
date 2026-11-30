@@ -15,6 +15,7 @@ public static class CollectionModule
     {
         services.AddHttpClient<GreenhouseConnector>(Configure);
         services.AddHttpClient<LeverConnector>(Configure);
+        services.AddHttpClient<AshbyConnector>(Configure);
         services.AddHttpClient<InHireConnector>(Configure);
         services.AddHttpClient<WorkdayConnector>(Configure);
 
@@ -45,6 +46,7 @@ public static class CollectionModule
 
         services.AddTransient<IJobConnector>(sp => sp.GetRequiredService<GreenhouseConnector>());
         services.AddTransient<IJobConnector>(sp => sp.GetRequiredService<LeverConnector>());
+        services.AddTransient<IJobConnector>(sp => sp.GetRequiredService<AshbyConnector>());
         services.AddTransient<IJobConnector>(sp => sp.GetRequiredService<GitHubConnector>());
         services.AddTransient<IJobConnector>(sp => sp.GetRequiredService<InHireConnector>());
         services.AddTransient<IJobConnector>(sp => sp.GetRequiredService<GupyConnector>());
@@ -53,6 +55,7 @@ public static class CollectionModule
 
         services.AddTransient<IJobLinkReader>(sp => sp.GetRequiredService<GreenhouseConnector>());
         services.AddTransient<IJobLinkReader>(sp => sp.GetRequiredService<LeverConnector>());
+        services.AddTransient<IJobLinkReader>(sp => sp.GetRequiredService<AshbyConnector>());
         services.AddTransient<IJobLinkReader>(sp => sp.GetRequiredService<GitHubConnector>());
         services.AddTransient<IJobLinkReader>(sp => sp.GetRequiredService<InHireConnector>());
         services.AddTransient<IJobLinkReader>(sp => sp.GetRequiredService<WorkdayConnector>());
@@ -60,6 +63,7 @@ public static class CollectionModule
         services.AddTransient<ICompanyLinkReader>(sp => sp.GetRequiredService<InHireConnector>());
         services.AddTransient<ICompanyLinkReader>(sp => sp.GetRequiredService<GreenhouseConnector>());
         services.AddTransient<ICompanyLinkReader>(sp => sp.GetRequiredService<LeverConnector>());
+        services.AddTransient<ICompanyLinkReader>(sp => sp.GetRequiredService<AshbyConnector>());
         services.AddTransient<ICompanyLinkReader>(sp => sp.GetRequiredService<WorkdayConnector>());
         services.AddTransient<ICompanyLinkReader>(sp => sp.GetRequiredService<GupyConnector>());
         services.AddTransient<ITargetProber>(sp => sp.GetRequiredService<GupyConnector>());

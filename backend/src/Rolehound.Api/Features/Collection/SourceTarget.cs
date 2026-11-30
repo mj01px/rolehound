@@ -3,7 +3,7 @@ using Rolehound.Connectors;
 namespace Rolehound.Api.Features.Collection;
 
 /// <summary>
-/// What collection asks a source for: a Greenhouse board, a Lever site or a
+/// What collection asks a source for: a Greenhouse board, a Lever site, an Ashby board or a
 /// GitHub repository. Configuration, not code.
 /// </summary>
 public sealed class SourceTarget

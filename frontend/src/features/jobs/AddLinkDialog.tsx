@@ -8,7 +8,7 @@ import { useAddLink } from './api'
 import styles from './jobs.module.css'
 
 /**
- * Add a job by link. Links from Greenhouse, Lever, GitHub and InHire are read
+ * Add a job by link. Links from Greenhouse, Lever, Ashby, GitHub and InHire are read
  * through their connector; any other link asks for the pasted job text and
  * is kept only as a reference.
  */
@@ -50,7 +50,7 @@ export function AddLinkDialog({ onClose }: { onClose: () => void }) {
           <h2 id="add-link-title" className={styles.dialogTitle}>
             Adicionar vaga por link
           </h2>
-          <p className={styles.muted}>Links do Greenhouse, Lever, GitHub e InHire são lidos direto da fonte. Para os outros, você cola o texto da vaga.</p>
+          <p className={styles.muted}>Links do Greenhouse, Lever, Ashby, GitHub e InHire são lidos direto da fonte. Para os outros, você cola o texto da vaga.</p>
         </div>
 
         <Field

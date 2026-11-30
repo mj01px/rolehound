@@ -45,7 +45,7 @@ public sealed record JobDetailResponse(
     string? ArchiveNote,
     JobCompany? Company);
 
-/// <summary>The company behind a job, when it is one people can follow (InHire, Greenhouse, Lever).</summary>
+/// <summary>The company behind a job, when it is one people can follow (InHire, Greenhouse, Lever, Ashby and the other company pages).</summary>
 public sealed record JobCompany(Guid TargetId, string Name, bool Following);
 
 /// <summary>New jobs from one followed company that match the person's profile; <see cref="Latest"/>: when the newest arrived.</summary>
