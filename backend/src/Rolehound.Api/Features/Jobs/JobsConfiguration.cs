@@ -80,6 +80,7 @@ internal sealed class CollectionRunConfiguration : IEntityTypeConfiguration<Coll
     {
         builder.ToTable("collection_runs");
         builder.Property(r => r.Error).HasMaxLength(500);
+        builder.Property(r => r.ErrorCode).HasMaxLength(32);
         builder.Property(r => r.Warning).HasMaxLength(500);
         builder.HasIndex(r => r.StartedAt);
         builder.HasIndex(r => r.BatchId);

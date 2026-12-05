@@ -69,6 +69,9 @@ public sealed class CollectionRun
     /// <summary>The read failed; nothing changed for this source.</summary>
     public string? Error { get; set; }
 
+    /// <summary>Why the read failed, as the connector's code (rate_limited, source_unreachable...).</summary>
+    public string? ErrorCode { get; set; }
+
     /// <summary>The read counted but was partial (pages left for later, details that did not open).</summary>
     public string? Warning { get; set; }
 

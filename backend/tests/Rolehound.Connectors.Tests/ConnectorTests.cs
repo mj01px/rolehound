@@ -66,6 +66,17 @@ public sealed class ConnectorTests
     }
 
     [Fact]
+    public async Task A_source_that_keeps_answering_429_fails_as_rate_limited()
+    {
+        var connector = new LeverConnector(new HttpClient(new Fixture(null, HttpStatusCode.TooManyRequests)));
+
+        var error = await Assert.ThrowsAsync<ConnectorException>(() => connector.FetchAsync("exemplo", None, Ct));
+
+        Assert.Equal("rate_limited", error.Code);
+        Assert.Contains("429", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Ashby_keeps_jobs_with_any_place_in_brazil_and_maps_the_stated_work_mode()
     {
         var snapshot = await new AshbyConnector(new HttpClient(new Fixture("ashby.json"))).FetchAsync("exemplo", None, Ct);

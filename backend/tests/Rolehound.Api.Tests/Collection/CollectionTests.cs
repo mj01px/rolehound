@@ -271,6 +271,64 @@ public sealed class CollectionTests(ApiFactory factory) : ApiTest(factory)
     }
 
     [Fact]
+    public async Task A_source_that_asked_to_slow_down_is_read_again_later_in_the_slot()
+    {
+        await CreateUserAsync("rafael@exemplo.test", UserRole.Admin);
+        await AddTargetAsync("exemplo");
+        using var admin = await SignedInAsync("rafael@exemplo.test");
+        Factory.JobSource.Rejects("exemplo", "rate_limited");
+
+        Assert.True((await DueAsync()).Ran);
+        Assert.False((await DueAsync()).Ran);
+
+        // Rested long enough: read again, twice at most, and the retries never alert the admin.
+        await RestRunsAsync();
+        Assert.True((await DueAsync()).Ran);
+        await RestRunsAsync();
+        Assert.True((await DueAsync()).Ran);
+        await RestRunsAsync();
+        Assert.False((await DueAsync()).Ran);
+        Assert.DoesNotContain(await BellAsync(admin), n => n.Kind == "source");
+
+        await using var scope = Factory.Services.CreateAsyncScope();
+        var runs = await scope.ServiceProvider.GetRequiredService<RolehoundDbContext>().CollectionRuns.OrderBy(r => r.StartedAt).ToListAsync(Ct);
+        Assert.Equal([false, true, true], runs.Select(r => r.Partial));
+        Assert.All(runs, r => Assert.Equal("rate_limited", r.ErrorCode));
+    }
+
+    [Fact]
+    public async Task A_retry_that_works_brings_the_jobs_and_a_lasting_error_is_not_retried()
+    {
+        await AddTargetAsync("exemplo");
+        Factory.JobSource.Rejects("exemplo", "rate_limited");
+        await DueAsync();
+
+        Factory.JobSource.Lists("exemplo", FakeJobSource.Job("1", "Dev"));
+        await RestRunsAsync();
+        Assert.Equal(1, (await DueAsync()).Summary!.Added);
+
+        await AddTargetAsync("outra");
+        Factory.JobSource.Rejects("outra", "target_not_found");
+        await using (var scope = Factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<RolehoundDbContext>();
+            await db.CollectionRuns.ExecuteDeleteAsync(Ct);
+        }
+
+        await DueAsync();
+        await RestRunsAsync();
+        Assert.False((await DueAsync()).Ran);
+    }
+
+    /// <summary>Moves every read 16 minutes back, past the rest a retry waits for.</summary>
+    private async Task RestRunsAsync()
+    {
+        await using var scope = Factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<RolehoundDbContext>();
+        await db.CollectionRuns.ExecuteUpdateAsync(s => s.SetProperty(r => r.FinishedAt, r => r.FinishedAt.AddMinutes(-16)), Ct);
+    }
+
+    [Fact]
     public async Task A_source_in_trouble_alerts_the_admin_once_and_recovers_by_itself()
     {
         await CreateUserAsync("rafael@exemplo.test", UserRole.Admin);
