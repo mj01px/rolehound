@@ -82,7 +82,8 @@ public sealed class TelegramTests(ApiFactory factory) : ApiTest(factory)
         Assert.Equal(ChatId, message.ChatId);
         Assert.Contains("2 destaques novos", message.Html, StringComparison.Ordinal);
         Assert.DoesNotContain("Recepcionista", message.Html, StringComparison.Ordinal);
-        Assert.Equal(2, message.Buttons!.Count);
+        Assert.Equal(3, message.Buttons!.Count);
+        Assert.Equal("http://app.test/telegram/banner-v1.png", message.Photo);
 
         // Nothing new, nothing sent.
         Factory.Telegram.Clear();

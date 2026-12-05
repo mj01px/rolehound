@@ -64,7 +64,15 @@ export function useFollowLink() {
   })
 }
 
-export const sourceNames: Record<string, string> = { inhire: 'InHire', gupy: 'Gupy', greenhouse: 'Greenhouse', lever: 'Lever', workday: 'Workday', careersite: 'Site de carreiras' }
+export const sourceNames: Record<string, string> = {
+  inhire: 'InHire',
+  gupy: 'Gupy',
+  greenhouse: 'Greenhouse',
+  lever: 'Lever',
+  ashby: 'Ashby',
+  workday: 'Workday',
+  careersite: 'Site de carreiras',
+}
 
 /** What happened after following by link, in one sentence. */
 export function followMessage(result: FollowLinkResult) {

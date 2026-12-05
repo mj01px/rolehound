@@ -66,6 +66,47 @@ public sealed class ConnectorTests
     }
 
     [Fact]
+    public async Task A_source_that_keeps_answering_429_fails_as_rate_limited()
+    {
+        var connector = new LeverConnector(new HttpClient(new Fixture(null, HttpStatusCode.TooManyRequests)));
+
+        var error = await Assert.ThrowsAsync<ConnectorException>(() => connector.FetchAsync("exemplo", None, Ct));
+
+        Assert.Equal("rate_limited", error.Code);
+        Assert.Contains("429", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Ashby_keeps_jobs_with_any_place_in_brazil_and_maps_the_stated_work_mode()
+    {
+        var snapshot = await new AshbyConnector(new HttpClient(new Fixture("ashby.json"))).FetchAsync("exemplo", None, Ct);
+
+        Assert.Equal(["Engenheira de Software Sênior", "Product Manager"], snapshot.Jobs.Select(j => j.Title));
+        var first = snapshot.Jobs[0];
+        Assert.Equal("c9bdbd55-d7b9-4646-b7cf-ae2a71684255", first.ExternalId);
+        Assert.Equal("São Paulo, Brasil", first.Location);
+        Assert.Equal(WorkMode.Hybrid, first.WorkMode);
+        Assert.Equal("exemplo", first.Company);
+        Assert.Contains("Requisitos", first.Description, StringComparison.Ordinal);
+        Assert.Equal("Curitiba, PR, Brasil", snapshot.Jobs[1].Location);
+        Assert.Equal(WorkMode.Remote, snapshot.Jobs[1].WorkMode);
+        Assert.Contains("remota", snapshot.Jobs[1].Description, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Ashby_reads_one_job_from_its_board()
+    {
+        var connector = new AshbyConnector(new HttpClient(new Fixture("ashby.json")));
+        var url = new Uri("https://jobs.ashbyhq.com/exemplo/c9bdbd55-d7b9-4646-b7cf-ae2a71684255?utm_source=x");
+
+        var job = await connector.FetchOneAsync(connector.Parse(url)!, url, Ct);
+
+        Assert.Equal("Engenheira de Software Sênior", job.Title);
+        var gone = new Uri("https://jobs.ashbyhq.com/exemplo/00000000-0000-4000-8000-000000000000");
+        Assert.Equal("job_not_found", (await Assert.ThrowsAsync<ConnectorException>(() => connector.FetchOneAsync(connector.Parse(gone)!, gone, Ct))).Code);
+    }
+
+    [Fact]
     public async Task GitHub_skips_pull_requests_and_rules_and_takes_the_company_only_from_the_body()
     {
         var snapshot = await new GitHubConnector(new HttpClient(new Fixture("github.json"))).FetchAsync("exemplo/vagas", None, Ct);

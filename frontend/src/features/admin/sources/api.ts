@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../../../lib/api'
 import { watchReading } from '../../notifications/reading'
 
-export type SourceKind = 'inhire' | 'gupy' | 'github' | 'greenhouse' | 'lever' | 'workday' | 'careersite'
+export type SourceKind = 'inhire' | 'gupy' | 'github' | 'greenhouse' | 'lever' | 'ashby' | 'workday' | 'careersite'
 
 export interface SourceTarget {
   id: string
@@ -145,11 +145,12 @@ export const kindLabels: Record<SourceKind, string> = {
   github: 'GitHub',
   greenhouse: 'Greenhouse',
   lever: 'Lever',
+  ashby: 'Ashby',
   workday: 'Workday',
   careersite: 'Sites de carreira',
 }
 
-export const kinds: SourceKind[] = ['inhire', 'gupy', 'github', 'greenhouse', 'lever', 'workday', 'careersite']
+export const kinds: SourceKind[] = ['inhire', 'gupy', 'github', 'greenhouse', 'lever', 'ashby', 'workday', 'careersite']
 
 const time = (date: Date) => date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
 

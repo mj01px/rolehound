@@ -35,6 +35,13 @@ export interface JobListResponse {
   offset: number
   limit: number
   counts: JobCounts
+  /** The cities of the jobs in the open view, most jobs first. */
+  cities: JobCity[]
+}
+
+export interface JobCity {
+  name: string
+  count: number
 }
 
 export interface JobDetail {
@@ -57,6 +64,7 @@ export interface JobFilters {
   source: string
   workMode: string
   seniority: string
+  city: string
 }
 
 export const PAGE_SIZE = 50
@@ -69,7 +77,7 @@ export function useJobs(filters: JobFilters) {
     initialPageParam: 0,
     queryFn: ({ pageParam, signal }) => {
       const params = new URLSearchParams({ view: filters.view, limit: String(PAGE_SIZE), offset: String(pageParam) })
-      for (const key of ['q', 'source', 'workMode', 'seniority'] as const) {
+      for (const key of ['q', 'source', 'workMode', 'seniority', 'city'] as const) {
         if (filters[key]) params.set(key, filters[key])
       }
       return api.get<JobListResponse>(`/jobs?${params.toString()}`, signal)

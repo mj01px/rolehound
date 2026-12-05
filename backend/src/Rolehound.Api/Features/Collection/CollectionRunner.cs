@@ -56,6 +56,9 @@ public sealed partial class CollectionRunner(
     /// </summary>
     public Task<CollectionSummary> RunTargetAsync(Guid targetId, CancellationToken ct) => LockedAsync(() => CollectAsync([targetId], ct), ct);
 
+    /// <summary>Sources whose scheduled read failed for a passing reason, read again later in the same slot. Marked partial.</summary>
+    public Task<CollectionSummary> RetryAsync(IReadOnlyCollection<Guid> targetIds, CancellationToken ct) => LockedAsync(() => CollectAsync(targetIds, ct), ct);
+
     /// <summary>
     /// Brings the Gupy searches up to date with everyone's search terms and reads only the ones
     /// that just started, so a new or changed profile gets its jobs before the next scheduled
@@ -121,6 +124,7 @@ public sealed partial class CollectionRunner(
             {
                 failed++;
                 run.Error = target.LastError = ex.Message.Length > 500 ? ex.Message[..500] : ex.Message;
+                run.ErrorCode = ex.Code.Length > 32 ? ex.Code[..32] : ex.Code;
                 LogTargetFailed(logger, target.Source, target.Key, ex.Code);
             }
 

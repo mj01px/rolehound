@@ -26,7 +26,6 @@ internal static class CompanyLinks
     private static readonly (string Domain, string Name)[] Unsupported =
     [
         ("smartrecruiters.com", "SmartRecruiters"),
-        ("ashbyhq.com", "Ashby"),
         ("breezy.hr", "Breezy"),
         ("workable.com", "Workable"),
         ("teamtailor.com", "Teamtailor"),

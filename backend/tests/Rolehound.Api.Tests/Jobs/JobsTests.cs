@@ -216,6 +216,26 @@ public sealed class JobsTests(ApiFactory factory) : ApiTest(factory)
     }
 
     [Fact]
+    public async Task The_city_filter_lists_the_cities_of_the_view_and_ignores_accents()
+    {
+        await OnboardedAsync("ana@exemplo.test");
+        await CollectAsync(
+            FakeJobSource.Job("1", "Dev Python") with { Location = "São Paulo, SP, BR" },
+            FakeJobSource.Job("2", "Analista Python") with { Location = "Sao Paulo, São Paulo" },
+            FakeJobSource.Job("3", "Engenheiro Python") with { Location = "Campinas, SP, BR" },
+            FakeJobSource.Job("4", "Python Backend") with { Location = "BR" });
+
+        using var browser = await SignedInAsync("ana@exemplo.test");
+        var all = await ListAsync(browser, "all", string.Empty);
+        Assert.Equal([new JobCity("São Paulo", 2), new JobCity("Campinas", 1)], all.Cities);
+
+        var saoPaulo = await ListAsync(browser, "all", "&city=sao paulo");
+        Assert.Equal(["Analista Python", "Dev Python"], saoPaulo.Items.Select(j => j.Title).Order().ToList());
+        Assert.Equal("Engenheiro Python", Assert.Single((await ListAsync(browser, "all", "&city=Campinas")).Items).Title);
+        Assert.Empty((await ListAsync(browser, "all", "&city=Camp")).Items);
+    }
+
+    [Fact]
     public async Task Admins_collect_one_source_on_its_own_and_hear_when_it_ends()
     {
         await CreateUserAsync("rafael@exemplo.test", UserRole.Admin);

@@ -25,6 +25,11 @@ const fields: Record<Addable, { label: string; placeholder: string; help: string
     placeholder: 'identificador do site',
     help: 'Em jobs.lever.co/empresa, é empresa.',
   },
+  ashby: {
+    label: 'Board no Ashby',
+    placeholder: 'identificador do board',
+    help: 'Em jobs.ashbyhq.com/nubank, é nubank. Só entram as vagas no Brasil.',
+  },
   github: {
     label: 'Repositório no GitHub',
     placeholder: 'dono/repositorio',
@@ -47,7 +52,7 @@ const fields: Record<Addable, { label: string; placeholder: string; help: string
   },
 }
 
-const addable: Addable[] = ['inhire', 'gupy', 'greenhouse', 'lever', 'workday', 'careersite', 'github']
+const addable: Addable[] = ['inhire', 'gupy', 'greenhouse', 'lever', 'ashby', 'workday', 'careersite', 'github']
 
 export function AddSourceDialog({ initial, onClose, onAdded }: { initial: SourceKind; onClose: () => void; onAdded: (target: SourceTarget) => void }) {
   const add = useAddSource()

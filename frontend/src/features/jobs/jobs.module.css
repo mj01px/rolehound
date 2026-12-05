@@ -637,8 +637,44 @@
 
 .scoreLine {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
+}
+
+/* Follow the company: a bell pinned to the right of the score line. */
+.bell {
+  margin-left: auto;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--border-control);
+  border-radius: 50%;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.bell:hover {
+  color: var(--ink);
+  background: var(--surface-raised);
+}
+
+.bell:focus-visible {
+  outline: 2px solid var(--signal-bright);
+  outline-offset: 2px;
+}
+
+.bellOn {
+  border-color: transparent;
+  background: var(--signal-wash);
+  color: var(--signal);
+}
+
+.bellOn:hover {
+  background: var(--signal-wash);
+  color: var(--signal);
 }
 
 .points {

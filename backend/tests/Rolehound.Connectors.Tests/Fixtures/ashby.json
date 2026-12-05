@@ -1,0 +1,49 @@
+{
+  "apiVersion": "1",
+  "jobs": [
+    {
+      "id": "C9BDBD55-D7B9-4646-B7CF-AE2A71684255",
+      "title": "Engenheira de Software Sênior",
+      "location": "São Paulo",
+      "secondaryLocations": [],
+      "publishedAt": "2026-11-25T21:55:56.272+00:00",
+      "isListed": true,
+      "workplaceType": "Hybrid",
+      "address": { "postalAddress": { "addressRegion": "São Paulo", "addressCountry": "Brazil", "addressLocality": "São Paulo" } },
+      "jobUrl": "https://jobs.ashbyhq.com/exemplo/c9bdbd55-d7b9-4646-b7cf-ae2a71684255",
+      "descriptionPlain": "Sobre a vaga\n\nRequisitos: C# e SQL."
+    },
+    {
+      "id": "1b2c3d4e-0000-4000-8000-000000000002",
+      "title": "Product Manager",
+      "location": "Mexico City",
+      "secondaryLocations": [
+        { "location": "Remoto Brasil", "address": { "postalAddress": { "addressCountry": "BR", "addressLocality": "Curitiba", "addressRegion": "PR" } } }
+      ],
+      "isListed": true,
+      "workplaceType": "Remote",
+      "address": { "postalAddress": { "addressCountry": "Mexico", "addressLocality": "Mexico City" } },
+      "jobUrl": "https://jobs.ashbyhq.com/exemplo/1b2c3d4e-0000-4000-8000-000000000002",
+      "descriptionHtml": "<p>Vaga <b>remota</b>.</p>"
+    },
+    {
+      "id": "1b2c3d4e-0000-4000-8000-000000000003",
+      "title": "Account Executive",
+      "location": "Miami",
+      "isListed": true,
+      "workplaceType": "OnSite",
+      "address": { "postalAddress": { "addressCountry": "United States", "addressLocality": "Miami" } },
+      "jobUrl": "https://jobs.ashbyhq.com/exemplo/1b2c3d4e-0000-4000-8000-000000000003",
+      "descriptionPlain": "US only."
+    },
+    {
+      "id": "1b2c3d4e-0000-4000-8000-000000000004",
+      "title": "Vaga escondida",
+      "location": "São Paulo",
+      "isListed": false,
+      "address": { "postalAddress": { "addressCountry": "Brazil", "addressLocality": "São Paulo" } },
+      "jobUrl": "https://jobs.ashbyhq.com/exemplo/1b2c3d4e-0000-4000-8000-000000000004",
+      "descriptionPlain": "Unlisted."
+    }
+  ]
+}

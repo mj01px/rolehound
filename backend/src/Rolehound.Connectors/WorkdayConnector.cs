@@ -20,7 +20,8 @@ public sealed partial class WorkdayConnector(HttpClient http) : IJobConnector, I
 
     private static readonly string[] BrazilQueries = ["Brazil", "Brasil"];
     // Workday's API answers fast and big employers list hundreds of jobs in Brazil: a first read takes them all.
-    private static readonly DetailPages.Limits Details = new(PerRun: 120, FirstRead: 400, Concurrency: 4);
+    // One page at a time with a pause: Workday answers 429 to bursts.
+    private static readonly DetailPages.Limits Details = new(PerRun: 120, FirstRead: 400, Concurrency: 1, Pause: TimeSpan.FromMilliseconds(500));
 
     public JobSource Source => JobSource.Workday;
 

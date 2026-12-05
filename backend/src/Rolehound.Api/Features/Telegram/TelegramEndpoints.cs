@@ -117,13 +117,13 @@ internal static class TelegramEndpoints
         if (text == "/stop")
         {
             await db.TelegramLinks.Where(l => l.ChatId == chatId).ExecuteDeleteAsync(ct);
-            await telegram.SendAsync(chatId, "Pronto, este chat não recebe mais avisos do Rolehound.", null, ct);
+            await telegram.SendAsync(chatId, "Pronto, este chat não recebe mais avisos do Rolehound.\n\nPara voltar, conecte de novo em Configurações › Telegram.", null, ct);
             return;
         }
 
         if (!text.StartsWith("/start ", StringComparison.Ordinal))
         {
-            await telegram.SendAsync(chatId, "Para conectar, use o botão em Configurações › Telegram no Rolehound.", null, ct);
+            await telegram.SendAsync(chatId, "Oi, eu sou o bot do Rolehound.\n\nPara receber seus avisos aqui, conecte pelo botão em Configurações › Telegram no Rolehound.", null, ct);
             return;
         }
 
@@ -132,7 +132,7 @@ internal static class TelegramEndpoints
         var code = await db.TelegramLinkCodes.SingleOrDefaultAsync(c => c.CodeHash == hash, ct);
         if (code is null || code.ExpiresAt < now)
         {
-            await telegram.SendAsync(chatId, "Esse link venceu ou já foi usado. Gere outro em Configurações › Telegram.", null, ct);
+            await telegram.SendAsync(chatId, "Esse link venceu ou já foi usado.\n\nGere outro em Configurações › Telegram.", null, ct);
             return;
         }
 
@@ -142,7 +142,7 @@ internal static class TelegramEndpoints
         await db.TelegramLinks.Where(l => l.ChatId == chatId || l.UserId == code.UserId).ExecuteDeleteAsync(ct);
         db.TelegramLinks.Add(new TelegramLink { UserId = code.UserId, ChatId = chatId, LinkedAt = now });
         await db.SaveChangesAsync(ct);
-        await telegram.SendAsync(chatId, "Conectado. Você vai receber aqui os destaques novos e os follow-ups atrasados. Envie /stop para parar.", null, ct);
+        await telegram.SendAsync(chatId, "<b>Conectado ao Rolehound.</b>\n\nAqui você vai receber:\n• destaques novos depois de cada coleta\n• vagas novas das empresas que você segue\n• o resultado das leituras que você pedir\n• follow-ups atrasados, uma vez por dia às 9h\n\nPara parar, envie /stop.", null, ct);
     }
 
     /// <summary>The "Sem interesse" button: archives the job for the person who owns the chat.</summary>

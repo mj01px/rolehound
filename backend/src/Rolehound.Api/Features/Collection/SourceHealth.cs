@@ -26,8 +26,14 @@ public static class SourceHealth
     /// </summary>
     internal static async Task<bool> CheckAsync(RolehoundDbContext db, SourceTarget target, CollectionRun run, bool complete, DateTimeOffset now, CancellationToken ct)
     {
+        // A read on its own (a retry, a source just added) that fails says nothing new: the streak counts scheduled reads.
+        if (run.Partial && run.Error is not null)
+        {
+            return false;
+        }
+
         var recent = await db.CollectionRuns.AsNoTracking()
-            .Where(r => r.TargetId == target.Id && r.Id != run.Id)
+            .Where(r => r.TargetId == target.Id && r.Id != run.Id && !r.Partial)
             .OrderByDescending(r => r.StartedAt)
             .Take(FailuresInARow - 1)
             .Select(r => new { r.Error, r.Listed })

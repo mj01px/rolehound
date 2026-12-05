@@ -1,6 +1,7 @@
 export const sourceLabels: Record<string, string> = {
   greenhouse: 'Greenhouse',
   lever: 'Lever',
+  ashby: 'Ashby',
   github: 'GitHub',
   inhire: 'InHire',
   gupy: 'Gupy',

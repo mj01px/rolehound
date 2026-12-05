@@ -39,6 +39,7 @@ public sealed class LiveCheckTests
     [Theory]
     [InlineData(JobSource.Greenhouse, "stone")]
     [InlineData(JobSource.Lever, "neon")]
+    [InlineData(JobSource.Ashby, "nubank")]
     [InlineData(JobSource.GitHub, "backend-br/vagas")]
     [InlineData(JobSource.Gupy, "desenvolvedor")]
     public async Task Sources_that_list_with_details_still_answer(JobSource source, string target)
@@ -48,6 +49,7 @@ public sealed class LiveCheckTests
         {
             JobSource.Greenhouse => new GreenhouseConnector(Client()),
             JobSource.Lever => new LeverConnector(Client()),
+            JobSource.Ashby => new AshbyConnector(Client()),
             JobSource.GitHub => new GitHubConnector(Client()),
             _ => new GupyConnector(Client(browser: true)),
         };

@@ -19,6 +19,13 @@ public sealed class LinkTests
         Check(new LeverConnector(Http), url, target, id);
 
     [Theory]
+    [InlineData("https://jobs.ashbyhq.com/nubank/c9bdbd55-d7b9-4646-b7cf-ae2a71684255?utm_source=qNZmE80X6O", "nubank", "c9bdbd55-d7b9-4646-b7cf-ae2a71684255")]
+    [InlineData("https://jobs.ashbyhq.com/nubank/C9BDBD55-D7B9-4646-B7CF-AE2A71684255/application", "nubank", "c9bdbd55-d7b9-4646-b7cf-ae2a71684255")]
+    [InlineData("https://jobs.ashbyhq.com/nubank", null, null)]
+    public void Ashby_links(string url, string? target, string? id) =>
+        Check(new AshbyConnector(Http), url, target, id);
+
+    [Theory]
     [InlineData("https://github.com/backend-br/vagas/issues/42", "backend-br/vagas", "42")]
     [InlineData("https://github.com/backend-br/vagas/pull/42", null, null)]
     public void GitHub_links(string url, string? target, string? id) =>
@@ -57,6 +64,13 @@ public sealed class LinkTests
     [InlineData("https://lever.co/exemplo", null)]
     public void Lever_companies(string url, string? target) =>
         Assert.Equal(target, new LeverConnector(Http).CompanyOf(new Uri(url)));
+
+    [Theory]
+    [InlineData("https://jobs.ashbyhq.com/nubank", "nubank")]
+    [InlineData("https://jobs.ashbyhq.com/nubank/c9bdbd55-d7b9-4646-b7cf-ae2a71684255", "nubank")]
+    [InlineData("https://ashbyhq.com/nubank", null)]
+    public void Ashby_companies(string url, string? target) =>
+        Assert.Equal(target, new AshbyConnector(Http).CompanyOf(new Uri(url)));
 
     private static void Check(IJobLinkReader reader, string url, string? target, string? id)
     {

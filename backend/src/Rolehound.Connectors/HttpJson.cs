@@ -99,6 +99,11 @@ internal static class HttpJson
                     continue;
                 }
 
+                if (response.StatusCode == HttpStatusCode.TooManyRequests)
+                {
+                    throw new ConnectorException("rate_limited", $"{subject}: a fonte respondeu 429.");
+                }
+
                 if (!response.IsSuccessStatusCode)
                 {
                     throw new ConnectorException("source_error", $"{subject}: a fonte respondeu {(int)response.StatusCode}.");

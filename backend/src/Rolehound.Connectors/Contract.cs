@@ -14,6 +14,7 @@ public enum JobSource
     Link,
     Workday,
     CareerSite,
+    Ashby,
 }
 
 /// <summary>
@@ -92,7 +93,7 @@ public interface ITargetProber
 
 /// <summary>
 /// The common contract. A target is what the source is asked for: a
-/// Greenhouse board token, a Lever site name, a GitHub repository, an InHire
+/// Greenhouse board token, a Lever site name, an Ashby board name, a GitHub repository, an InHire
 /// company or a Gupy search term. <c>known</c> says which job pages
 /// are stored with details or were found not to be jobs in Brazil, so sources
 /// with one page per job open only new ones (<see cref="DetailPages"/>).

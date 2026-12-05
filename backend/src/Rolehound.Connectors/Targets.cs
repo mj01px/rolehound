@@ -45,6 +45,7 @@ public static partial class TargetCatalog
     [
         new Slug(JobSource.Greenhouse, "como stone em job-boards.greenhouse.io/stone"),
         new Slug(JobSource.Lever, "como empresa em jobs.lever.co/empresa"),
+        new Slug(JobSource.Ashby, "como nubank em jobs.ashbyhq.com/nubank"),
         new GitHub(),
         new InHire(),
         new Gupy(),

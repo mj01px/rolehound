@@ -3,7 +3,6 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { errorMessage } from '../../lib/api'
 import { Alert } from '../../ui/Alert'
 import { Button } from '../../ui/Button'
-import { MoreMenu } from '../../ui/MoreMenu'
 import { useFollow } from '../companies/api'
 import { useEnterFunnel } from '../funnel/api'
 import { AtsPanel } from '../ats/AtsPanel'
@@ -138,6 +137,7 @@ function JobDetail({ id }: { id: string }) {
             </span>
           )}
           {job.isNew && <span className={styles.markerQuiet}>Nova</span>}
+          {company && <FollowCompanyBell company={company} />}
         </div>
         <h3 className={styles.drawerTitle}>{job.title}</h3>
         {meta && <p className={styles.rowMeta}>{meta}</p>}
@@ -170,7 +170,6 @@ function JobDetail({ id }: { id: string }) {
               Arquivar
             </Button>
           ))}
-        {company && <FollowCompanyMenu company={company} />}
       </div>
       {restore.isError && <Alert>{errorMessage(restore.error)}</Alert>}
       {enter.isError && <Alert>{errorMessage(enter.error)}</Alert>}
@@ -314,20 +313,66 @@ function ArchiveDialog({ id, onClose }: { id: string; onClose: () => void }) {
   )
 }
 
-/** The ⋯ next to the job actions: follow (or stop following) the company behind it. */
-function FollowCompanyMenu({ company }: { company: { targetId: string; name: string; following: boolean } }) {
-  const follow = useFollow(company.targetId)
+/** The bell at the top of the job: opens a dialog to follow (or stop following) the company behind it. */
+function FollowCompanyBell({ company }: { company: { targetId: string; name: string; following: boolean } }) {
+  const [asking, setAsking] = useState(false)
+  const on = company.following
+  const label = on ? `Avisos de vagas da ${company.name}: ligados` : `Avisos de vagas da ${company.name}`
   return (
-    <MoreMenu
-      label="Mais ações"
-      disabled={follow.isPending}
-      items={[
-        {
-          key: 'follow',
-          label: company.following ? `Parar de avisar vagas da ${company.name}` : `Avisar vagas novas da ${company.name}`,
-          run: () => follow.mutate(!company.following),
-        },
-      ]}
-    />
+    <>
+      <button type="button" className={on ? `${styles.bell} ${styles.bellOn}` : styles.bell} aria-label={label} title={label} onClick={() => setAsking(true)}>
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill={on ? 'currentColor' : 'none'}
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+          <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+        </svg>
+      </button>
+      {asking && <FollowDialog company={company} onClose={() => setAsking(false)} />}
+    </>
+  )
+}
+
+function FollowDialog({ company, onClose }: { company: { targetId: string; name: string; following: boolean }; onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const follow = useFollow(company.targetId)
+  const on = company.following
+
+  useEffect(() => {
+    dialog.current?.showModal()
+  }, [])
+
+  return (
+    <dialog ref={dialog} className={styles.dialog} onCancel={onClose} onClose={onClose} aria-labelledby="follow-title">
+      <div className={styles.dialogForm}>
+        <div className={styles.dialogHead}>
+          <h2 id="follow-title" className={styles.dialogTitle}>
+            {on ? `Parar de avisar vagas da ${company.name}?` : `Avisar vagas novas da ${company.name}?`}
+          </h2>
+          <p className={styles.muted}>
+            {on
+              ? `Você não vai mais receber aviso quando a ${company.name} abrir vagas. As vagas dela continuam aparecendo na sua lista.`
+              : `Quando a ${company.name} abrir uma vaga que combina com o seu perfil, você recebe um aviso nas notificações e no Telegram, se ele estiver conectado.`}
+          </p>
+        </div>
+        {follow.isError && <Alert>{errorMessage(follow.error)}</Alert>}
+        <div className={styles.dialogActions}>
+          <Button variant="ghost" onClick={onClose}>
+            Cancelar
+          </Button>
+          <Button onClick={() => follow.mutate(!on, { onSuccess: onClose })} disabled={follow.isPending}>
+            {on ? 'Parar de avisar' : 'Avisar'}
+          </Button>
+        </div>
+      </div>
+    </dialog>
   )
 }
