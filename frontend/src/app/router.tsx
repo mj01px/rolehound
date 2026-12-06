@@ -1,34 +1,17 @@
 import { createBrowserRouter } from 'react-router'
-import { DossierPage } from '../features/account/DossierPage'
-import { ProfilePage } from '../features/account/ProfilePage'
-import { ScoreProfilePage } from '../features/account/ScoreProfilePage'
-import { SettingsPage } from '../features/account/SettingsPage'
-import { HelpPage } from '../features/help/HelpPage'
-import { UserPage } from '../features/admin/users/UserPage'
-import { UsersPage } from '../features/admin/users/UsersPage'
-import { AccessPage } from '../features/auth/AccessPage'
-import { ConfirmEmailPage } from '../features/auth/ConfirmEmailPage'
 import { LoginPage } from '../features/auth/LoginPage'
-import { ForgotPasswordPage, ForgotPasswordSentPage, ResetPasswordPage } from '../features/auth/PasswordResetPages'
 import { TwoFactorPage } from '../features/auth/TwoFactorPage'
-import { AccuracyPage } from '../features/accuracy/AccuracyPage'
-import { ConnectorsPage } from '../features/admin/connectors/ConnectorsPage'
-import { CollectionsPage } from '../features/admin/sources/CollectionsPage'
-import { AcceptPage } from '../features/legal/AcceptPage'
-import { PrivacyPage } from '../features/legal/PrivacyPage'
-import { TermsPage } from '../features/legal/TermsPage'
-import { CompaniesPage } from '../features/companies/CompaniesPage'
-import { CompanyPage } from '../features/companies/CompanyPage'
-import { SourcesPage } from '../features/admin/sources/SourcesPage'
-import { ApplicationPage } from '../features/funnel/ApplicationPage'
-import { FunnelPage } from '../features/funnel/FunnelPage'
-import { JobDrawer } from '../features/jobs/JobDrawer'
 import { JobsPage } from '../features/jobs/JobsPage'
-import { OnboardingPage } from '../features/onboarding/OnboardingPage'
-import { FriendsPage } from '../features/social/FriendsPage'
-import { PersonPage } from '../features/social/PersonPage'
 import { AppLayout } from './AppLayout'
 import { RequireAuth, RequireGuest } from './RequireAuth'
+import type { ComponentType } from 'react'
+
+/**
+ * A page loaded only when it is first opened, so the first screen does not download Admin, Help,
+ * the funnel and the rest. The list of jobs and sign-in stay in the main bundle, as they open
+ * first; the job drawer loads with the first job opened.
+ */
+const page = (load: () => Promise<ComponentType>) => async () => ({ Component: await load() })
 
 // Paths are in Portuguese: people see them. Links in emails point to
 // /acesso, /nova-senha and /confirmar-email.
@@ -38,46 +21,54 @@ export const router = createBrowserRouter([
     children: [
       { path: '/entrar', element: <LoginPage /> },
       { path: '/entrar/verificacao', element: <TwoFactorPage /> },
-      { path: '/esqueci-senha', element: <ForgotPasswordPage /> },
-      { path: '/esqueci-senha/enviado', element: <ForgotPasswordSentPage /> },
+      { path: '/esqueci-senha', lazy: page(() => import('../features/auth/PasswordResetPages').then((m) => m.ForgotPasswordPage)) },
+      { path: '/esqueci-senha/enviado', lazy: page(() => import('../features/auth/PasswordResetPages').then((m) => m.ForgotPasswordSentPage)) },
     ],
   },
-  { path: '/acesso', element: <AccessPage /> },
-  { path: '/nova-senha', element: <ResetPasswordPage /> },
-  { path: '/confirmar-email', element: <ConfirmEmailPage /> },
-  { path: '/termos', element: <TermsPage /> },
-  { path: '/privacidade', element: <PrivacyPage /> },
+  { path: '/acesso', lazy: page(() => import('../features/auth/AccessPage').then((m) => m.AccessPage)) },
+  { path: '/nova-senha', lazy: page(() => import('../features/auth/PasswordResetPages').then((m) => m.ResetPasswordPage)) },
+  { path: '/confirmar-email', lazy: page(() => import('../features/auth/ConfirmEmailPage').then((m) => m.ConfirmEmailPage)) },
+  { path: '/termos', lazy: page(() => import('../features/legal/TermsPage').then((m) => m.TermsPage)) },
+  { path: '/privacidade', lazy: page(() => import('../features/legal/PrivacyPage').then((m) => m.PrivacyPage)) },
   // Public: people who cannot sign in need it most.
-  { path: '/ajuda', element: <HelpPage /> },
+  { path: '/ajuda', lazy: page(() => import('../features/help/HelpPage').then((m) => m.HelpPage)) },
   {
     element: <RequireAuth />,
     children: [
-      { path: '/configuracao-inicial', element: <OnboardingPage /> },
-      { path: '/aceite-termos', element: <AcceptPage /> },
+      { path: '/configuracao-inicial', lazy: page(() => import('../features/onboarding/OnboardingPage').then((m) => m.OnboardingPage)) },
+      { path: '/aceite-termos', lazy: page(() => import('../features/legal/AcceptPage').then((m) => m.AcceptPage)) },
       {
         element: <AppLayout />,
         children: [
           // The job detail opens over the list, so the list stays where it was.
-          { path: '/', element: <JobsPage />, children: [{ path: 'vagas/:id', element: <JobDrawer /> }] },
-          { path: '/funil', element: <FunnelPage /> },
-          { path: '/funil/:id', element: <ApplicationPage /> },
-          { path: '/empresas', element: <CompaniesPage /> },
-          { path: '/empresas/:companyId', element: <CompanyPage />, children: [{ path: 'vagas/:id', element: <JobDrawer /> }] },
-          { path: '/qualidade', element: <AccuracyPage /> },
-          { path: '/amigos', element: <FriendsPage /> },
-          { path: '/amigos/:username', element: <PersonPage /> },
-          { path: '/configuracoes', element: <SettingsPage /> },
-          { path: '/configuracoes/dossier', element: <DossierPage /> },
-          { path: '/configuracoes/perfil', element: <ScoreProfilePage /> },
-          { path: '/perfil', element: <ProfilePage /> },
+          {
+            path: '/',
+            element: <JobsPage />,
+            children: [{ path: 'vagas/:id', lazy: page(() => import('../features/jobs/JobDrawer').then((m) => m.JobDrawer)) }],
+          },
+          { path: '/funil', lazy: page(() => import('../features/funnel/FunnelPage').then((m) => m.FunnelPage)) },
+          { path: '/funil/:id', lazy: page(() => import('../features/funnel/ApplicationPage').then((m) => m.ApplicationPage)) },
+          { path: '/empresas', lazy: page(() => import('../features/companies/CompaniesPage').then((m) => m.CompaniesPage)) },
+          {
+            path: '/empresas/:companyId',
+            lazy: page(() => import('../features/companies/CompanyPage').then((m) => m.CompanyPage)),
+            children: [{ path: 'vagas/:id', lazy: page(() => import('../features/jobs/JobDrawer').then((m) => m.JobDrawer)) }],
+          },
+          { path: '/qualidade', lazy: page(() => import('../features/accuracy/AccuracyPage').then((m) => m.AccuracyPage)) },
+          { path: '/amigos', lazy: page(() => import('../features/social/FriendsPage').then((m) => m.FriendsPage)) },
+          { path: '/amigos/:username', lazy: page(() => import('../features/social/PersonPage').then((m) => m.PersonPage)) },
+          { path: '/configuracoes', lazy: page(() => import('../features/account/SettingsPage').then((m) => m.SettingsPage)) },
+          { path: '/configuracoes/dossier', lazy: page(() => import('../features/account/DossierPage').then((m) => m.DossierPage)) },
+          { path: '/configuracoes/perfil', lazy: page(() => import('../features/account/ScoreProfilePage').then((m) => m.ScoreProfilePage)) },
+          { path: '/perfil', lazy: page(() => import('../features/account/ProfilePage').then((m) => m.ProfilePage)) },
           {
             element: <RequireAuth admin />,
             children: [
-              { path: '/admin/usuarios', element: <UsersPage /> },
-              { path: '/admin/usuarios/:id', element: <UserPage /> },
-              { path: '/admin/fontes', element: <SourcesPage /> },
-              { path: '/admin/fontes/leituras', element: <CollectionsPage /> },
-              { path: '/admin/conectores', element: <ConnectorsPage /> },
+              { path: '/admin/usuarios', lazy: page(() => import('../features/admin/users/UsersPage').then((m) => m.UsersPage)) },
+              { path: '/admin/usuarios/:id', lazy: page(() => import('../features/admin/users/UserPage').then((m) => m.UserPage)) },
+              { path: '/admin/fontes', lazy: page(() => import('../features/admin/sources/SourcesPage').then((m) => m.SourcesPage)) },
+              { path: '/admin/fontes/leituras', lazy: page(() => import('../features/admin/sources/CollectionsPage').then((m) => m.CollectionsPage)) },
+              { path: '/admin/conectores', lazy: page(() => import('../features/admin/connectors/ConnectorsPage').then((m) => m.ConnectorsPage)) },
             ],
           },
         ],

@@ -73,9 +73,10 @@ export function useSocialUnread() {
   return useQuery({
     queryKey: [...socialKey, 'unread'],
     queryFn: ({ signal }) => api.get<{ messages: number; requests: number }>('/social/unread', signal),
-    // Often enough to tell about a new message quickly; it is two counts.
+    // Often enough to tell about a new message quickly; it is two counts. A hidden tab waits:
+    // the count refreshes when the tab comes back, and the title catches up then.
     refetchInterval: 10_000,
-    refetchIntervalInBackground: true,
+    refetchOnWindowFocus: true,
   })
 }
 

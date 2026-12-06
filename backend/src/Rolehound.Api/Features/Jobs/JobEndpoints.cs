@@ -75,6 +75,8 @@ internal static class JobEndpoints
     /// <summary>BR-VIS-03: a visit ends after this long without activity.</summary>
     public static readonly TimeSpan VisitGap = TimeSpan.FromMinutes(20);
 
+    private static readonly TimeSpan ActivityResolution = TimeSpan.FromMinutes(1);
+
     /// <summary>BR-TRI-01.</summary>
     public static readonly string[] ArchiveReasons = ["not_interested", "requirements", "onsite", "hybrid", "remote", "compensation", "closed", "other"];
 
@@ -115,7 +117,7 @@ internal static class JobEndpoints
 
         var userId = principal.GetUserId();
         var since = await TouchVisitAsync(db, userId, time, ct);
-        var visible = Listed(Visible(db, userId));
+        var visible = Listed(db, userId);
 
         var filtered = visible;
         if (!string.IsNullOrWhiteSpace(q))
@@ -157,23 +159,36 @@ internal static class JobEndpoints
                 || EF.Functions.ILike(EF.Functions.Unaccent(r.Job.Location), EF.Functions.Unaccent(name + ",%"), "\\"));
         }
 
-        var withNew = inView.Select(r => new
+        // Only the columns a row shows: the description alone averages kilobytes per job.
+        var withNew = inView.Select(r => new ListRow
         {
-            r.Job,
-            r.User,
+            Id = r.Job.Id,
+            Title = r.Job.Title,
+            Company = r.Job.Company,
+            Location = r.Job.Location,
+            Source = r.Job.Source,
+            WorkMode = r.Job.WorkMode,
+            Seniority = r.Job.Seniority,
+            PublishedAt = r.Job.PublishedAt,
+            FirstSeenAt = r.Job.FirstSeenAt,
+            Closed = r.Job.Status == SourceStatus.Closed,
+            Score = r.User.Score,
+            IsHighlight = r.User.IsHighlight,
+            Tags = r.User.Tags,
+            ArchiveReason = r.User.ArchiveReason,
             IsNew = since != null && (r.Job.OpenedAt > r.User.FirstScoredAt ? r.Job.OpenedAt : r.User.FirstScoredAt) > since,
             Recent = r.Job.PublishedAt ?? r.Job.FirstSeenAt,
         });
 
         var ordered = view == "highlights"
-            ? withNew.OrderByDescending(r => r.User.Score).ThenByDescending(r => r.IsNew).ThenByDescending(r => r.Recent).ThenBy(r => r.Job.Title)
-            : withNew.OrderByDescending(r => r.IsNew).ThenByDescending(r => r.Recent).ThenBy(r => r.Job.Title);
+            ? withNew.OrderByDescending(r => r.Score).ThenByDescending(r => r.IsNew).ThenByDescending(r => r.Recent).ThenBy(r => r.Title)
+            : withNew.OrderByDescending(r => r.IsNew).ThenByDescending(r => r.Recent).ThenBy(r => r.Title);
 
         var total = await inView.CountAsync(ct);
         var page = await ordered.Skip(offset).Take(limit).ToListAsync(ct);
         var counts = await CountsAsync(visible, since, ct);
 
-        return TypedResults.Ok(new JobListResponse(page.Select(r => ToItem(r.Job, r.User, r.IsNew)).ToList(), total, offset, limit, counts, cities));
+        return TypedResults.Ok(new JobListResponse(page.Select(ToItem).ToList(), total, offset, limit, counts, cities));
     }
 
     private static async Task<Results<Ok<JobDetailResponse>, ProblemHttpResult>> Detail(
@@ -308,8 +323,16 @@ internal static class JobEndpoints
                 InFunnel = db.Applications.Any(a => a.UserId == userId && a.JobId == j.Id),
             });
 
-    /// <summary>The list views leave out jobs in the person's funnel (BR-VIS-02, BR-FUN-03).</summary>
-    private static IQueryable<Row> Listed(IQueryable<Row> rows) => rows.Where(r => !r.InFunnel);
+    /// <summary>
+    /// What the list views show: the visible jobs minus the person's funnel (BR-VIS-01, BR-VIS-02,
+    /// BR-FUN-03). Written on its own rather than as <see cref="Visible"/> minus the funnel: the
+    /// funnel branch of Visible can never match here, and leaving it out lets PostgreSQL start from
+    /// the person's rows instead of reading every job (about 15 times fewer pages read).
+    /// </summary>
+    private static IQueryable<Row> Listed(RolehoundDbContext db, Guid userId) =>
+        db.UserJobs
+            .Where(u => u.UserId == userId && (u.IsRelevant || u.AddedByUser) && !db.Applications.Any(a => a.UserId == userId && a.JobId == u.JobId))
+            .Join(db.Jobs, u => u.JobId, j => j.Id, (u, j) => new Row { Job = j, User = u, InFunnel = false });
 
     private static IQueryable<Row> Open(IQueryable<Row> rows) =>
         rows.Where(r => r.Job.Status == SourceStatus.Active && r.User.ArchivedAt == null);
@@ -347,7 +370,7 @@ internal static class JobEndpoints
             return new HighlightNews(0, null);
         }
 
-        var arrivals = await Open(Listed(Visible(db, userId)))
+        var arrivals = await Open(Listed(db, userId))
             .Where(r => r.User.IsHighlight)
             .Select(r => r.Job.OpenedAt > r.User.FirstScoredAt ? r.Job.OpenedAt : r.User.FirstScoredAt)
             .Where(arrived => arrived > since)
@@ -369,7 +392,7 @@ internal static class JobEndpoints
         }
 
         var followed = db.CompanyAlerts.Where(a => a.UserId == userId).Select(a => a.TargetId);
-        var rows = await Open(Listed(Visible(db, userId)))
+        var rows = await Open(Listed(db, userId))
             .Where(r => r.User.Score > 0 && r.Job.TargetId != null && followed.Contains(r.Job.TargetId.Value))
             .Where(r => (r.Job.OpenedAt > r.User.FirstScoredAt ? r.Job.OpenedAt : r.User.FirstScoredAt) > since)
             .Select(r => new { TargetId = r.Job.TargetId!.Value, r.Job.Company, Arrived = r.Job.OpenedAt > r.User.FirstScoredAt ? r.Job.OpenedAt : r.User.FirstScoredAt })
@@ -398,8 +421,14 @@ internal static class JobEndpoints
             user.PreviousVisitEndedAt = user.LastActivityAt;
         }
 
-        user.LastActivityAt = now;
-        await db.SaveChangesAsync(ct);
+        // Every list and detail call lands here; writing the row once a minute is enough for a
+        // 20 minute gap and saves a write on almost every click.
+        if (user.LastActivityAt is null || now - user.LastActivityAt >= ActivityResolution)
+        {
+            user.LastActivityAt = now;
+            await db.SaveChangesAsync(ct);
+        }
+
         return user.PreviousVisitEndedAt;
     }
 
@@ -421,7 +450,61 @@ internal static class JobEndpoints
         user.ArchiveReason,
         MarketSalaries.Find(job.Title, job.Location));
 
+    private static JobListItem ToItem(ListRow r) => new(
+        r.Id,
+        r.Title,
+        r.Company,
+        r.Location,
+        Lower(r.Source.ToString()),
+        Lower(r.WorkMode.ToString()),
+        Lower(r.Seniority.ToString()),
+        r.Score,
+        r.IsHighlight,
+        r.IsNew,
+        r.Tags,
+        r.PublishedAt,
+        r.FirstSeenAt,
+        r.Closed,
+        r.ArchiveReason,
+        MarketSalaries.Find(r.Title, r.Location));
+
     private static string Lower(string value) => value.ToLowerInvariant();
+
+    /// <summary>A row of the list as read from the database: what <see cref="JobListItem"/> needs, nothing more.</summary>
+    private sealed class ListRow
+    {
+        public Guid Id { get; init; }
+
+        public required string Title { get; init; }
+
+        public required string Company { get; init; }
+
+        public required string Location { get; init; }
+
+        public JobSource Source { get; init; }
+
+        public WorkMode WorkMode { get; init; }
+
+        public Seniority Seniority { get; init; }
+
+        public DateTimeOffset? PublishedAt { get; init; }
+
+        public DateTimeOffset FirstSeenAt { get; init; }
+
+        public bool Closed { get; init; }
+
+        public int Score { get; init; }
+
+        public bool IsHighlight { get; init; }
+
+        public required List<string> Tags { get; init; }
+
+        public string? ArchiveReason { get; init; }
+
+        public bool IsNew { get; init; }
+
+        public DateTimeOffset Recent { get; init; }
+    }
 
     /// <summary>
     /// The cities of the jobs in a view, most jobs first. A location reads

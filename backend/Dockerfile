@@ -15,10 +15,12 @@ COPY backend/src/Rolehound.Api/Rolehound.Api.csproj backend/src/Rolehound.Api/
 
 # Restore first, so code changes reuse the package layer.
 WORKDIR /repo/backend
-RUN dotnet restore src/Rolehound.Api/Rolehound.Api.csproj -r linux-x64
+RUN dotnet restore src/Rolehound.Api/Rolehound.Api.csproj -r linux-x64 -p:PublishReadyToRun=true
 
 COPY backend/src/ src/
-RUN dotnet publish src/Rolehound.Api/Rolehound.Api.csproj -c Release -r linux-x64 --self-contained false --no-restore -o /app
+# ReadyToRun ships the code already compiled, so the first call to each route after a start
+# does not wait for the JIT (seconds on the e2-micro's shared vCPUs).
+RUN dotnet publish src/Rolehound.Api/Rolehound.Api.csproj -c Release -r linux-x64 --self-contained false --no-restore -p:PublishReadyToRun=true -o /app
 
 # Full Ubuntu runtime, not chiseled: it carries ICU (pt-BR formatting), tzdata
 # (America/Sao_Paulo), bash for the health check, and zlib and libstdc++ for
@@ -27,9 +29,13 @@ FROM mcr.microsoft.com/dotnet/aspnet:10.0.15-noble@sha256:aac50ceef10391e78a899e
 WORKDIR /app
 COPY --from=build /app ./
 
+# Workstation GC with a hard heap limit, and GCConserveMemory so the heap compacts instead of
+# growing: on a 1 GB VM, memory the API holds but does not use ends up in swap, and the next
+# request after a quiet hour waits for the disk.
 ENV ASPNETCORE_HTTP_PORTS=8080 \
     DOTNET_gcServer=0 \
-    DOTNET_GCHeapHardLimitPercent=0x46
+    DOTNET_GCHeapHardLimitPercent=0x46 \
+    DOTNET_GCConserveMemory=7
 
 # The non-root user the .NET images ship with.
 USER $APP_UID

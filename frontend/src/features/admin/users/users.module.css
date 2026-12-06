@@ -608,7 +608,6 @@
 }
 
 @media (max-width: 768px) {
-  .cards,
   .roleGrid {
     grid-template-columns: minmax(0, 1fr);
   }

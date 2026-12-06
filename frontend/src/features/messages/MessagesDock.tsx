@@ -1,9 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { errorMessage } from '../../lib/api'
 import { Alert } from '../../ui/Alert'
 import { icons } from '../../app/navIcons'
-import { AssistantChat } from '../assistant/AssistantChat'
 import { Chat } from '../social/Chat'
 import { displayName, lastLine, shortTime, usePeople, useSocialUnread, type PersonSummary } from '../social/api'
 import { UnreadTitle } from './UnreadTitle'
@@ -11,6 +10,9 @@ import { HoundAvatar } from './HoundAvatar'
 import { Ticks } from './Ticks'
 import { useDock } from './dock'
 import styles from './messages.module.css'
+
+// The Hound's chat, with its FAQ and prompts, downloads only when someone opens it.
+const AssistantChat = lazy(() => import('../assistant/AssistantChat').then((m) => ({ default: m.AssistantChat })))
 
 const fold = (text: string) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 
@@ -91,7 +93,9 @@ function Dock({ unread }: { unread: number }) {
         </button>
       </header>
       {dock.target === 'assistant' ? (
-        <AssistantChat />
+        <Suspense fallback={<p className={styles.listNote}>Abrindo o Hound...</p>}>
+          <AssistantChat />
+        </Suspense>
       ) : dock.target ? (
         <Chat key={dock.target} username={dock.target} />
       ) : (

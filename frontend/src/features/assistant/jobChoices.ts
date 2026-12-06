@@ -25,7 +25,6 @@ export function useJobChoice(opened: Opened) {
   return { board, choices, chosen, setChosen: setPicked, openJobId: openOutsideFunnel ? openJobId : null }
 }
 
-export type JobChoice = ReturnType<typeof useJobChoice>
 
 function uniqueByJob(items: ApplicationCard[]) {
   const seen = new Set<string>()
