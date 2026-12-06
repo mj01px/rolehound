@@ -25,6 +25,8 @@ import { FunnelPage } from '../features/funnel/FunnelPage'
 import { JobDrawer } from '../features/jobs/JobDrawer'
 import { JobsPage } from '../features/jobs/JobsPage'
 import { OnboardingPage } from '../features/onboarding/OnboardingPage'
+import { FriendsPage } from '../features/social/FriendsPage'
+import { PersonPage } from '../features/social/PersonPage'
 import { AppLayout } from './AppLayout'
 import { RequireAuth, RequireGuest } from './RequireAuth'
 
@@ -62,6 +64,8 @@ export const router = createBrowserRouter([
           { path: '/empresas', element: <CompaniesPage /> },
           { path: '/empresas/:companyId', element: <CompanyPage />, children: [{ path: 'vagas/:id', element: <JobDrawer /> }] },
           { path: '/qualidade', element: <AccuracyPage /> },
+          { path: '/amigos', element: <FriendsPage /> },
+          { path: '/amigos/:username', element: <PersonPage /> },
           { path: '/configuracoes', element: <SettingsPage /> },
           { path: '/configuracoes/dossier', element: <DossierPage /> },
           { path: '/configuracoes/perfil', element: <ScoreProfilePage /> },

@@ -27,6 +27,9 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Features\Dossier\dossier.schema.json" LogicalName="dossier.schema.json" />
+    <!-- Market pay from the Novo CAGED microdata, rebuilt by backend/tools/CagedSalaries.cs. -->
+    <EmbeddedResource Include="Features\Jobs\Market\caged-salaries.csv" LogicalName="caged-salaries.csv" />
+    <EmbeddedResource Include="Features\Jobs\Market\cbo-occupations.csv" LogicalName="cbo-occupations.csv" />
   </ItemGroup>
 
   <ItemGroup>

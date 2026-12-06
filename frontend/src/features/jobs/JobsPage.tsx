@@ -5,6 +5,7 @@ import { Alert } from '../../ui/Alert'
 import { Button } from '../../ui/Button'
 import { Select } from '../../ui/Select'
 import { icons } from '../../app/navIcons'
+import { ShareJobDialog } from '../social/ShareJobDialog'
 import { AddLinkDialog } from './AddLinkDialog'
 import { useJobs, type JobCity, type JobFilters, type JobListItem, type JobView } from './api'
 import { ago, archiveReasonLabel, seniorityLabels, sourceLabels, workModeLabels } from './labels'
@@ -69,6 +70,12 @@ export function JobsPage() {
           <h1 className={styles.title}>Vagas</h1>
           {counts && counts.new > 0 && <p className={styles.muted}>{counts.new === 1 ? '1 vaga nova' : `${counts.new} vagas novas`} desde a sua última visita</p>}
         </div>
+        <Button onClick={() => setAdding(true)} title="Adicione uma vaga pelo link dela">
+          <span className={styles.addIcon} aria-hidden="true">
+            {icons.plus}
+          </span>
+          Adicionar vaga
+        </Button>
       </header>
 
       <nav aria-label="Visões" className={styles.tabs}>
@@ -143,10 +150,6 @@ export function JobsPage() {
         </Button>
       )}
 
-      <button type="button" className={styles.fab} onClick={() => setAdding(true)} aria-label="Adicionar vaga por link" title="Adicionar vaga por link">
-        {icons.plus}
-      </button>
-
       {adding && <AddLinkDialog onClose={() => setAdding(false)} />}
       <Outlet />
     </div>
@@ -157,14 +160,16 @@ export function JobsPage() {
 function JobRow({ job, open, panelOpen, search }: { job: JobListItem; open: boolean; panelOpen: boolean; search: string }) {
   const meta = [job.company, job.location].filter(Boolean).join(' · ')
   const facts = [
+    job.market ? `Mercado CLT R$ ${job.market.median.toLocaleString('pt-BR')}` : null,
     job.workMode !== 'unknown' ? workModeLabels[job.workMode] : null,
     job.seniority !== 'unknown' ? seniorityLabels[job.seniority] : null,
     sourceLabels[job.source] ?? job.source,
   ].filter(Boolean)
   const warning = job.archiveReason ? archiveReasonLabel(job.archiveReason) : job.closedAtSource ? 'Encerrada na fonte' : null
+  const [sharing, setSharing] = useState(false)
 
   return (
-    <li>
+    <li className={styles.rowItem}>
       <Link
         to={{ pathname: `/vagas/${job.id}`, search }}
         replace={panelOpen}
@@ -187,6 +192,13 @@ function JobRow({ job, open, panelOpen, search }: { job: JobListItem; open: bool
         </span>
         <span className={styles.rowWhen}>{ago(job.publishedAt ?? job.firstSeenAt)}</span>
       </Link>
+      <button type="button" className={styles.rowShare} onClick={() => setSharing(true)} aria-label={`Enviar a um amigo: ${job.title}`} title="Enviar a um amigo">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M14.5 21.7a.5.5 0 0 0 .9-.1L22 2.6a.5.5 0 0 0-.6-.6L2.4 8.6a.5.5 0 0 0-.1.9l7.9 3.2a2 2 0 0 1 1.1 1.1z" />
+          <path d="m21.9 2.1-10.9 10.9" />
+        </svg>
+      </button>
+      {sharing && <ShareJobDialog jobId={job.id} title={job.title} onClose={() => setSharing(false)} />}
     </li>
   )
 }

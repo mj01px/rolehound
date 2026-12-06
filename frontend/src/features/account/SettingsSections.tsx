@@ -211,6 +211,9 @@ const featureLabel: Record<string, string> = {
   pitch: 'Pitch',
   ats: 'Análise ATS',
   resume: 'Currículo adaptado',
+  assistanthelp: 'Hound: dúvidas',
+  assistantjob: 'Hound: vaga',
+  assistantapply: 'Hound: candidatura',
 }
 
 /** Tokens spent on the person's own key, by feature and model (FR-AI-13). */

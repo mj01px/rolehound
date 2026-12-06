@@ -22,6 +22,9 @@ public enum AiFeature
     Pitch,
     Ats,
     Resume,
+    AssistantHelp,
+    AssistantJob,
+    AssistantApply,
 }
 
 /// <summary>One per person: their OpenRouter key, encrypted, and their models.</summary>

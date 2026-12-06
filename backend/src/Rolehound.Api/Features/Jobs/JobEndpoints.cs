@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Rolehound.Api.Features.Accounts;
+using Rolehound.Api.Features.Jobs.Market;
 using Rolehound.Api.Infrastructure.Http;
 using Rolehound.Api.Infrastructure.Persistence;
 using Rolehound.Connectors;
@@ -24,7 +25,8 @@ public sealed record JobListItem(
     DateTimeOffset? PublishedAt,
     DateTimeOffset FirstSeenAt,
     bool ClosedAtSource,
-    string? ArchiveReason);
+    string? ArchiveReason,
+    MarketSalary? Market = null);
 
 public sealed record JobCounts(int All, int Highlights, int Archived, int New);
 
@@ -180,7 +182,8 @@ internal static class JobEndpoints
         var userId = principal.GetUserId();
         var since = await TouchVisitAsync(db, userId, time, ct);
         var row = await Visible(db, userId).AsNoTracking().SingleOrDefaultAsync(r => r.Job.Id == id, ct)
-            ?? await FromCompanyPages(db, userId).AsNoTracking().SingleOrDefaultAsync(r => r.Job.Id == id, ct);
+            ?? await FromCompanyPages(db, userId).AsNoTracking().SingleOrDefaultAsync(r => r.Job.Id == id, ct)
+            ?? await SentByFriends(db, userId).AsNoTracking().SingleOrDefaultAsync(r => r.Job.Id == id, ct);
         if (row is null)
         {
             return Problems.NotFound("Vaga não encontrada.");
@@ -283,6 +286,12 @@ internal static class JobEndpoints
     private static IQueryable<Row> Visible(RolehoundDbContext db, Guid userId) =>
         db.UserJobs
             .Where(u => u.UserId == userId && (u.IsRelevant || u.AddedByUser || db.Applications.Any(a => a.UserId == userId && a.JobId == u.JobId)))
+            .Join(db.Jobs, u => u.JobId, j => j.Id, (u, j) => new Row { Job = j, User = u, InFunnel = db.Applications.Any(a => a.UserId == userId && a.JobId == j.Id) });
+
+    /// <summary>A job a friend sent in a message opens for the person who got it, even outside their profile.</summary>
+    private static IQueryable<Row> SentByFriends(RolehoundDbContext db, Guid userId) =>
+        db.UserJobs
+            .Where(u => u.UserId == userId && db.DirectMessages.Any(m => m.RecipientId == userId && m.JobId == u.JobId))
             .Join(db.Jobs, u => u.JobId, j => j.Id, (u, j) => new Row { Job = j, User = u, InFunnel = db.Applications.Any(a => a.UserId == userId && a.JobId == j.Id) });
 
     /// <summary>
@@ -409,7 +418,8 @@ internal static class JobEndpoints
         job.PublishedAt,
         job.FirstSeenAt,
         job.Status == SourceStatus.Closed,
-        user.ArchiveReason);
+        user.ArchiveReason,
+        MarketSalaries.Find(job.Title, job.Location));
 
     private static string Lower(string value) => value.ToLowerInvariant();
 

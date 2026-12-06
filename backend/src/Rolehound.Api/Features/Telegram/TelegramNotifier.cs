@@ -202,6 +202,36 @@ public sealed partial class TelegramNotifier(RolehoundDbContext db, TelegramClie
         }
     }
 
+    /// <summary>A friendship request, with a button to answer it in the app.</summary>
+    public async Task NotifyFriendRequestAsync(Guid userId, string from, CancellationToken ct)
+    {
+        if (!options.Value.Enabled)
+        {
+            return;
+        }
+
+        foreach (var link in await ActiveLinks.AsNoTracking().Where(l => l.UserId == userId).ToListAsync(ct))
+        {
+            var text = $"<b>@{TelegramEndpoints.Html(from)} quer ser seu amigo no Rolehound</b>\n\nAceite para trocar mensagens e mandar vagas um para o outro.";
+            await telegram.SendAsync(link.ChatId, text, [[new TelegramButton("Responder", Url: $"{BaseUrl}/amigos/{Uri.EscapeDataString(from)}")]], ct);
+        }
+    }
+
+    /// <summary>A new message from a friend. Never the text itself: only who wrote and where to read it.</summary>
+    public async Task NotifyMessageAsync(Guid userId, string from, bool withJob, CancellationToken ct)
+    {
+        if (!options.Value.Enabled)
+        {
+            return;
+        }
+
+        foreach (var link in await ActiveLinks.AsNoTracking().Where(l => l.UserId == userId).ToListAsync(ct))
+        {
+            var text = withJob ? $"<b>@{TelegramEndpoints.Html(from)} te mandou uma vaga</b>" : $"<b>Nova mensagem de @{TelegramEndpoints.Html(from)}</b>";
+            await telegram.SendAsync(link.ChatId, text, [[new TelegramButton("Abrir conversa", Url: $"{BaseUrl}/amigos/{Uri.EscapeDataString(from)}?conversa={Uri.EscapeDataString(from)}")]], ct);
+        }
+    }
+
     /// <summary>FR-NOT-07: tells every admin on Telegram about sources whose incident just opened.</summary>
     public async Task NotifySourceHealthAsync(IReadOnlyCollection<Collection.SourceTarget> targets, CancellationToken ct)
     {

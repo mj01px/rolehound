@@ -198,6 +198,14 @@
   background: var(--signal-bright);
 }
 
+.friend {
+  background: var(--status-screening);
+}
+
+.message {
+  background: var(--signal-bright);
+}
+
 .text {
   display: flex;
   flex-direction: column;

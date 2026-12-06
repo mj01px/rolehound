@@ -100,6 +100,15 @@ internal static class AccountData
             sampleLabels = await db.SampleItems.AsNoTracking().Where(s => s.UserId == userId).OrderBy(s => s.Month)
                 .Select(s => new { s.Month, s.Title, s.Company, s.Score, shownWorkMode = s.ShownWorkMode.ToString(), status = s.Status.ToString(), s.Relevant, s.WorkModeRight })
                 .ToListAsync(ct),
+            publicProfile = await db.PublicProfiles.AsNoTracking().Where(p => p.UserId == userId)
+                .Select(p => new { p.ShowName, p.ShowHeadline, p.ShowLocation, p.ShowSkills, p.UpdatedAt })
+                .SingleOrDefaultAsync(ct),
+            friendships = await db.Friendships.AsNoTracking().Where(f => f.RequesterId == userId || f.AddresseeId == userId)
+                .Join(db.Users.AsNoTracking(), f => f.RequesterId == userId ? f.AddresseeId : f.RequesterId, u => u.Id, (f, u) => new { with = u.UserName, askedByMe = f.RequesterId == userId, f.CreatedAt, f.AcceptedAt })
+                .ToListAsync(ct),
+            messages = await db.DirectMessages.AsNoTracking().Where(m => m.SenderId == userId || m.RecipientId == userId).OrderBy(m => m.CreatedAt)
+                .Join(db.Users.AsNoTracking(), m => m.SenderId == userId ? m.RecipientId : m.SenderId, u => u.Id, (m, u) => new { with = u.UserName, sentByMe = m.SenderId == userId, m.Body, m.JobId, m.CreatedAt, m.ReadAt })
+                .ToListAsync(ct),
             securityEvents = await db.SecurityEvents.AsNoTracking().Where(e => e.UserId == userId).OrderBy(e => e.OccurredAt)
                 .Select(e => new { type = e.Type.ToString(), e.IpAddress, e.OccurredAt })
                 .ToListAsync(ct),

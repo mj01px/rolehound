@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
+import { useSocialUnread } from '../features/social/api'
 import { Logo } from '../ui/Logo'
 import { icons } from './navIcons'
 import styles from './Sidebar.module.css'
@@ -25,6 +26,7 @@ const searchGroup: Group = {
     { to: '/', label: 'Vagas', icon: icons.jobs, also: '/vagas/' },
     { to: '/funil', label: 'Funil', icon: icons.funnel },
     { to: '/empresas', label: 'Empresas', icon: icons.companies },
+    { to: '/amigos', label: 'Amigos', icon: icons.friends },
     { to: '/qualidade', label: 'Qualidade', icon: icons.quality },
   ],
 }
@@ -85,6 +87,9 @@ export function Sidebar({ isAdmin, onLogout, loggingOut, mobileOpen, onCloseMobi
   const toggleGroup = (id: string) =>
     update({ hidden: prefs.hidden.includes(id) ? prefs.hidden.filter((g) => g !== id) : [...prefs.hidden, id] })
 
+  const unread = useSocialUnread().data
+  const social = (unread?.messages ?? 0) + (unread?.requests ?? 0)
+
   const classes = mobileOpen ? `${styles.sidebar} ${styles.mobileOpen}` : styles.sidebar
 
   const link = (item: Item) => {
@@ -99,6 +104,11 @@ export function Sidebar({ isAdmin, onLogout, loggingOut, mobileOpen, onCloseMobi
       >
         <span className={styles.icon}>{item.icon}</span>
         <span className={styles.label}>{item.label}</span>
+        {item.to === '/amigos' && social > 0 && (
+          <span className={styles.count} aria-label={`${social} ${social === 1 ? 'novidade' : 'novidades'}`}>
+            {social}
+          </span>
+        )}
       </Link>
     )
   }
