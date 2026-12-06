@@ -44,7 +44,7 @@ internal static class AccountData
                 user.OnboardingCompletedAt,
             },
             aiModels = await db.AiSettings.AsNoTracking().Where(s => s.UserId == userId)
-                .Select(s => new { s.PitchAndAtsModel, s.ResumeModel, s.ProfileAndFixModel, hasKey = s.EncryptedKey != null })
+                .Select(s => new { s.PitchAndAtsModel, s.ResumeModel, s.ProfileAndFixModel, s.AssistantModel, hasKey = s.EncryptedKey != null })
                 .SingleOrDefaultAsync(ct),
             aiUsage = await db.AiUsage.AsNoTracking().Where(u => u.UserId == userId).OrderBy(u => u.At)
                 .Select(u => new { feature = u.Feature.ToString(), u.Model, u.PromptTokens, u.CompletionTokens, u.Succeeded, u.At })

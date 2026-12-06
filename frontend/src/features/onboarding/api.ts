@@ -9,6 +9,8 @@ export interface Models {
   pitchAndAts: string
   resume: string
   profileAndFix: string
+  /** The Hound, in the Mensagens bar. */
+  assistant: string
 }
 
 export interface AiSettings {

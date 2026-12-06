@@ -9,7 +9,7 @@ using Rolehound.Api.Infrastructure.Persistence;
 
 namespace Rolehound.Api.Features.Ai;
 
-public sealed record ModelsDto(string PitchAndAts, string Resume, string ProfileAndFix);
+public sealed record ModelsDto(string PitchAndAts, string Resume, string ProfileAndFix, string Assistant);
 
 /// <summary>
 /// <paramref name="Spending"/> is null when there is no key or OpenRouter did not answer.
@@ -21,7 +21,8 @@ public sealed record AiSettingsResponse(bool HasKey, string? KeyHint, ModelsDto?
 
 public sealed record SaveKeyRequest(string? Key);
 
-public sealed record SaveModelsRequest(string? PitchAndAts, string? Resume, string? ProfileAndFix);
+/// <summary><paramref name="Assistant"/> may be left out: the Hound then keeps using the Pitch and ATS model.</summary>
+public sealed record SaveModelsRequest(string? PitchAndAts, string? Resume, string? ProfileAndFix, string? Assistant = null);
 
 /// <summary>
 /// GET /ai/settings, PUT /ai/key, PUT /ai/models and GET /ai/models (the catalog). The key is tested before
@@ -154,11 +155,11 @@ internal static class AiSettingsEndpoints
         var settings = await db.AiSettings.AsNoTracking().SingleOrDefaultAsync(s => s.UserId == principal.GetUserId(), ct);
         // Suggestions come from configuration (Ai:Suggested); each person can still pick others.
         var fallback = options.Value.Suggested;
-        var suggested = new ModelsDto(fallback.PitchAndAts, fallback.Resume, fallback.ProfileAndFix);
+        var suggested = new ModelsDto(fallback.PitchAndAts, fallback.Resume, fallback.ProfileAndFix, fallback.Assistant);
         return TypedResults.Ok(new AiSettingsResponse(
             settings?.HasKey ?? false,
             settings?.KeyHint,
-            settings is { HasModels: true } ? new ModelsDto(settings.PitchAndAtsModel!, settings.ResumeModel!, settings.ProfileAndFixModel!) : null,
+            settings is { HasModels: true } ? new ModelsDto(settings.PitchAndAtsModel!, settings.ResumeModel!, settings.ProfileAndFixModel!, settings.ModelFor(AiSlot.Assistant)!) : null,
             suggested,
             settings?.ManagementKeyHint));
     }
@@ -228,6 +229,10 @@ internal static class AiSettingsEndpoints
             ["resume"] = request.Resume?.Trim(),
             ["profileAndFix"] = request.ProfileAndFix?.Trim(),
         };
+        if (request.Assistant is not null)
+        {
+            models["assistant"] = request.Assistant.Trim();
+        }
 
         var invalid = models.Where(m => string.IsNullOrEmpty(m.Value) || m.Value.Length > MaxModelLength || !m.Value.Contains('/', StringComparison.Ordinal)).ToList();
         if (invalid.Count > 0)
@@ -262,6 +267,10 @@ internal static class AiSettingsEndpoints
         settings.PitchAndAtsModel = models["pitchAndAts"];
         settings.ResumeModel = models["resume"];
         settings.ProfileAndFixModel = models["profileAndFix"];
+        if (models.TryGetValue("assistant", out var assistant))
+        {
+            settings.AssistantModel = assistant;
+        }
         settings.UpdatedAt = time.GetUtcNow();
         await db.SaveChangesAsync(ct);
         return TypedResults.NoContent();

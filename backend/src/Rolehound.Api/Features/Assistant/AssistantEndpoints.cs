@@ -200,7 +200,7 @@ internal static class AssistantEndpoints
         messages.AddRange(blocks.Select(block => new ChatMessage("user", block)));
         try
         {
-            var answer = await ai.CompleteAsync(userId, AiSlot.PitchAndAts, feature, messages, "assistant_answer", Schema, maxTokens, ct);
+            var answer = await ai.CompleteAsync(userId, AiSlot.Assistant, feature, messages, "assistant_answer", Schema, maxTokens, ct);
             var text = Parse(answer.Content) ?? throw new AiException("ai_invalid_output", "O modelo não devolveu a resposta. Tente de novo ou troque o modelo.");
             return TypedResults.Ok(new AssistantReply(text, answer.Model, null));
         }

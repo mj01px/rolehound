@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Rolehound.Api.Features.Ai;
 using Rolehound.Api.Features.Assistant;
 using Rolehound.Api.Features.Collection;
 using Rolehound.Api.Features.ScoreProfiles;
@@ -32,6 +33,22 @@ public sealed class AssistantTests(ApiFactory factory) : ApiTest(factory)
         Assert.Contains(messages, m => m.StartsWith("<vaga>", StringComparison.Ordinal) && m.Contains("Dev Python", StringComparison.Ordinal));
         Assert.Contains(messages, m => m == "<pergunta>\nQual o salário?\n</pergunta>");
         Assert.DoesNotContain(messages, m => m.StartsWith("<dossier>", StringComparison.Ordinal));
+        browser.Dispose();
+    }
+
+    [Fact]
+    public async Task The_hound_uses_its_own_model_and_the_pitch_one_until_it_has_one()
+    {
+        var (browser, jobId) = await ReadyAsync();
+        Factory.OpenRouter.Answers["assistant_answer"] = """{"answer":"Ok."}""";
+        Assert.Equal("deepseek/deepseek-chat", (await ReadAsync<AiSettingsResponse>(await browser.GetAsync(new Uri("/ai/settings", UriKind.Relative), Ct))).Models!.Assistant);
+
+        var models = new { pitchAndAts = "deepseek/deepseek-chat", resume = "anthropic/claude-sonnet-4.5", profileAndFix = "google/gemini-2.5-flash", assistant = "openai/gpt-4o-mini" };
+        Assert.Equal(HttpStatusCode.NoContent, (await browser.PutAsJsonAsync("/ai/models", models, Ct)).StatusCode);
+        Assert.Equal("openai/gpt-4o-mini", (await ReadAsync<AiSettingsResponse>(await browser.GetAsync(new Uri("/ai/settings", UriKind.Relative), Ct))).Models!.Assistant);
+
+        (await browser.PostAsJsonAsync($"/jobs/{jobId}/assistant/question", new { question = "Qual o salário?" }, Ct)).EnsureSuccessStatusCode();
+        Assert.Equal("openai/gpt-4o-mini", Factory.OpenRouter.Requests.Last()["model"]!.GetValue<string>());
         browser.Dispose();
     }
 

@@ -71,6 +71,8 @@ export function AiSection() {
                   <dd>{settings.data.models.resume}</dd>
                   <dt>Perfil:</dt>
                   <dd>{settings.data.models.profileAndFix}</dd>
+                  <dt>Hound:</dt>
+                  <dd>{settings.data.models.assistant}</dd>
                 </dl>
               ) : (
                 <span className={styles.muted}>Ainda não escolhidos</span>

@@ -27,5 +27,8 @@ public sealed class AiOptions
 
         [Required]
         public string ProfileAndFix { get; init; } = "google/gemini-2.5-flash";
+
+        [Required]
+        public string Assistant { get; init; } = "deepseek/deepseek-chat";
     }
 }

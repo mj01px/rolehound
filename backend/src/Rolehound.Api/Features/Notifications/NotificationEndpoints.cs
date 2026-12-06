@@ -237,6 +237,7 @@ internal static class NotificationEndpoints
             (settings.PitchAndAtsModel, "pitch e análise ATS"),
             (settings.ResumeModel, "currículo"),
             (settings.ProfileAndFixModel, "perfil de score e correção do Dossier"),
+            (settings.AssistantModel, "Hound"),
         ];
 
         var result = new List<Notification>();

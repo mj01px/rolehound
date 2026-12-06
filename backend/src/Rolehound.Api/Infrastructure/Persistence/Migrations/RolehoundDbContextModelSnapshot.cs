@@ -448,6 +448,11 @@ namespace Rolehound.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("user_id");
 
+                    b.Property<string>("AssistantModel")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("assistant_model");
+
                     b.Property<string>("EncryptedKey")
                         .HasColumnType("text")
                         .HasColumnName("encrypted_key");
