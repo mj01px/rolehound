@@ -34,6 +34,7 @@ builder.Services.AddAi(builder.Configuration);
 builder.Services.AddCollection(builder.Configuration);
 builder.Services.AddTailoredResume(builder.Configuration);
 builder.Services.AddTelegram(builder.Configuration);
+builder.Services.AddSingleton<SocialSignals>();
 
 var app = builder.Build();
 

@@ -1,93 +1,102 @@
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { Link } from 'react-router'
 import { errorMessage } from '../../lib/api'
 import { Alert } from '../../ui/Alert'
 import { Button } from '../../ui/Button'
+import { useDock } from '../messages/dock'
 import { SendIcon } from '../messages/SendIcon'
 import { Ticks } from '../messages/Ticks'
 import { fetchMessages, markRead, sendMessage, type MessageItem } from './api'
+import { onSocialChange } from './events'
 import styles from '../messages/messages.module.css'
 
-/** How often the open conversation asks for new messages. Only while it is open and the tab is visible. */
-const POLL_MS = 4_000
+/** A conversation as the browser keeps it: messages in time order, oldest first. */
+interface ChatState {
+  items: MessageItem[]
+  hasMore: boolean
+  readUpTo: string | null
+}
+
+const chatKey = (username: string) => ['social', 'chat', username] as const
 
 /**
- * The conversation. Loads the latest page, then asks every few seconds for what arrived
- * since the newest message, only while the tab is visible. Older pages load on request.
+ * The conversation. Kept in the query cache for half an hour, so opening it again shows the
+ * messages at once and only asks for what arrived since. New messages and read receipts come
+ * when /social/events says something changed (see events.ts), not on a timer.
  */
 export function Chat({ username }: { username: string }) {
   const queryClient = useQueryClient()
-  const [messages, setMessages] = useState<MessageItem[]>([])
-  const [hasMore, setHasMore] = useState(false)
-  const [readUpTo, setReadUpTo] = useState<string | null>(null)
-  const [loaded, setLoaded] = useState(false)
+  const dock = useDock()
+  const key = chatKey(username)
   const [error, setError] = useState<unknown>(null)
   const [draft, setDraft] = useState('')
   const [sending, setSending] = useState(false)
   // Messages typed here that the server has not confirmed: on their way, or failed.
   const [outbox, setOutbox] = useState<{ key: number; body: string; failed: boolean }[]>([])
   const list = useRef<HTMLOListElement>(null)
-  const newest = useRef<string | undefined>(undefined)
   const stickToBottom = useRef(true)
+  const busy = useRef(false)
+  const again = useRef(false)
 
-  const add = (incoming: MessageItem[], where: 'end' | 'start') => {
-    if (incoming.length === 0) return
-    setMessages((current) => {
-      const known = new Set(current.map((m) => m.id))
+  // Marks what arrived as read without making the chat wait; the events answer updates the counts.
+  const readAll = (incoming: MessageItem[]) => {
+    if (incoming.some((m) => !m.mine && !m.readAt)) markRead(username).catch(setError)
+  }
+
+  const chat = useQuery({
+    queryKey: key,
+    queryFn: async ({ signal }): Promise<ChatState> => {
+      const page = await fetchMessages(username, {}, signal)
+      readAll(page.items)
+      return { items: page.items, hasMore: page.hasMore, readUpTo: page.readUpTo }
+    },
+    staleTime: Infinity,
+    gcTime: 30 * 60_000,
+  })
+  const messages = chat.data?.items ?? []
+  const hasMore = chat.data?.hasMore ?? false
+  const readUpTo = chat.data?.readUpTo ?? null
+
+  const add = (incoming: MessageItem[], where: 'end' | 'start', extra: Partial<Omit<ChatState, 'items'>> = {}) =>
+    queryClient.setQueryData<ChatState>(key, (current) => {
+      const base = current ?? { items: [], hasMore: false, readUpTo: null }
+      const known = new Set(base.items.map((m) => m.id))
       const fresh = incoming.filter((m) => !known.has(m.id))
-      return where === 'end' ? [...current, ...fresh] : [...fresh, ...current]
+      return { ...base, ...extra, items: where === 'end' ? [...base.items, ...fresh] : [...fresh, ...base.items] }
     })
-    if (where === 'end') newest.current = incoming[incoming.length - 1]?.createdAt ?? newest.current
+
+  // Asks for what arrived after the newest message we hold, and the friend's read point.
+  // Calls that land while one is running run once more after it, never in parallel.
+  const catchUp = async () => {
+    if (busy.current) {
+      again.current = true
+      return
+    }
+
+    busy.current = true
+    try {
+      do {
+        again.current = false
+        const current = queryClient.getQueryData<ChatState>(key)
+        if (!current) break
+        const page = await fetchMessages(username, { after: current.items.at(-1)?.createdAt })
+        add(page.items, 'end', { readUpTo: page.readUpTo })
+        readAll(page.items)
+      } while (again.current)
+      setError(null)
+    } catch (err) {
+      setError(err)
+    } finally {
+      busy.current = false
+    }
   }
 
-  const readAll = async (incoming: MessageItem[]) => {
-    if (!incoming.some((m) => !m.mine && !m.readAt)) return
-    await markRead(username)
-    void queryClient.invalidateQueries({ queryKey: ['social', 'unread'] })
-    void queryClient.invalidateQueries({ queryKey: ['social', 'people'] })
-    void queryClient.invalidateQueries({ queryKey: ['notifications'] })
-  }
-
+  // A conversation opened again from the cache asks only for what is new; then every change
+  // the events loop reports brings the next messages or the green checks.
   useEffect(() => {
-    const controller = new AbortController()
-    let timer: ReturnType<typeof setTimeout> | undefined
-
-    const poll = async () => {
-      if (document.visibilityState === 'visible') {
-        try {
-          const page = await fetchMessages(username, { after: newest.current }, controller.signal)
-          add(page.items, 'end')
-          setReadUpTo(page.readUpTo)
-          await readAll(page.items)
-          setError(null)
-        } catch (err) {
-          if (!controller.signal.aborted) setError(err)
-        }
-      }
-
-      if (!controller.signal.aborted) timer = setTimeout(() => void poll(), POLL_MS)
-    }
-
-    void (async () => {
-      try {
-        const page = await fetchMessages(username, {}, controller.signal)
-        add(page.items, 'end')
-        setReadUpTo(page.readUpTo)
-        setHasMore(page.hasMore)
-        setLoaded(true)
-        await readAll(page.items)
-      } catch (err) {
-        if (!controller.signal.aborted) setError(err)
-      }
-
-      if (!controller.signal.aborted) timer = setTimeout(() => void poll(), POLL_MS)
-    })()
-
-    return () => {
-      controller.abort()
-      clearTimeout(timer)
-    }
+    if (queryClient.getQueryData(key)) void catchUp()
+    return onSocialChange(() => void catchUp())
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [username])
 
@@ -95,15 +104,18 @@ export function Chat({ username }: { username: string }) {
   useEffect(() => {
     const element = list.current
     if (element && stickToBottom.current) element.scrollTop = element.scrollHeight
-  }, [messages])
+  }, [messages.length, outbox.length])
 
   const older = async () => {
     const first = messages[0]
     if (!first) return
     stickToBottom.current = false
-    const page = await fetchMessages(username, { before: first.createdAt })
-    add(page.items, 'start')
-    setHasMore(page.hasMore)
+    try {
+      const page = await fetchMessages(username, { before: first.createdAt })
+      add(page.items, 'start', { hasMore: page.hasMore })
+    } catch (err) {
+      setError(err)
+    }
   }
 
   const deliver = async (key: number, body: string) => {
@@ -156,11 +168,11 @@ export function Chat({ username }: { username: string }) {
             </Button>
           </li>
         )}
-        {loaded && messages.length === 0 && <li className={styles.empty}>Nenhuma mensagem ainda. Diga oi, ou mande uma vaga pelo aviãozinho na lista de vagas.</li>}
+        {chat.isSuccess && messages.length === 0 && <li className={styles.empty}>Nenhuma mensagem ainda. Diga oi, ou mande uma vaga pelo aviãozinho na lista de vagas.</li>}
         {messages.map((message) => (
           <li key={message.id} className={message.mine ? `${styles.message} ${styles.mine}` : styles.message}>
             {message.job && (
-              <Link to={`/vagas/${message.job.id}`} className={styles.jobCard}>
+              <Link to={`/vagas/${message.job.id}`} className={styles.jobCard} onClick={dock.collapse}>
                 <span className={styles.jobTitle}>{message.job.title}</span>
                 <span className={styles.jobMeta}>{[message.job.company, message.job.location].filter(Boolean).join(' · ')}</span>
               </Link>
@@ -188,6 +200,7 @@ export function Chat({ username }: { username: string }) {
           </li>
         ))}
       </ol>
+      {chat.isError && <Alert>{errorMessage(chat.error)}</Alert>}
       {error !== null && <Alert>{errorMessage(error)}</Alert>}
       <div className={`${styles.compose} ${styles.composeRow}`}>
         <textarea

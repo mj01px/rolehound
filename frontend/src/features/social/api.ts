@@ -59,24 +59,20 @@ export interface MessageItem {
 
 const socialKey = ['social'] as const
 
-/** Everyone in the app and the relation to each; `poll` refreshes it, for the open Mensagens bar. */
-export function usePeople(poll = false) {
-  return useQuery({ queryKey: [...socialKey, 'people'], queryFn: ({ signal }) => api.get<PersonSummary[]>('/people', signal), refetchInterval: poll ? 15_000 : false })
+/** Everyone in the app and the relation to each. Refreshed when /social/events says something changed. */
+export function usePeople() {
+  return useQuery({ queryKey: [...socialKey, 'people'], queryFn: ({ signal }) => api.get<PersonSummary[]>('/people', signal) })
 }
 
 export function usePerson(username: string) {
   return useQuery({ queryKey: [...socialKey, 'person', username], queryFn: ({ signal }) => api.get<PersonProfile>(`/people/${encodeURIComponent(username)}`, signal) })
 }
 
-/** Unread messages and requests, for the sidebar. Checked every half minute. */
+/** Unread messages and requests, for the sidebar. Kept current by /social/events (see events.ts). */
 export function useSocialUnread() {
   return useQuery({
     queryKey: [...socialKey, 'unread'],
     queryFn: ({ signal }) => api.get<{ messages: number; requests: number }>('/social/unread', signal),
-    // Often enough to tell about a new message quickly; it is two counts. A hidden tab waits:
-    // the count refreshes when the tab comes back, and the title catches up then.
-    refetchInterval: 10_000,
-    refetchOnWindowFocus: true,
   })
 }
 

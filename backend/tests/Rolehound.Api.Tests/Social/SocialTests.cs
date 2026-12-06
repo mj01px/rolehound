@@ -106,6 +106,33 @@ public sealed class SocialTests(ApiFactory factory) : ApiTest(factory)
         bia.Dispose();
     }
 
+    [Fact]
+    public async Task A_waiting_events_request_answers_as_soon_as_a_message_arrives()
+    {
+        var (ana, bia, _) = await PairAsync();
+        await BefriendAsync(ana, bia);
+
+        var now = await ReadAsync<SocialEventsResponse>(await bia.GetAsync(new Uri("/social/events", UriKind.Relative), Ct));
+        Assert.Equal(0, now.Messages);
+
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var waiting = bia.GetAsync(new Uri($"/social/events?since={now.Version}", UriKind.Relative), Ct);
+        await Task.Delay(200, Ct);
+        Assert.False(waiting.IsCompleted);
+        (await ana.PostAsJsonAsync("/people/bia/messages", new { body = "Oi" }, Ct)).EnsureSuccessStatusCode();
+
+        var changed = await ReadAsync<SocialEventsResponse>(await waiting);
+        Assert.True(clock.Elapsed < SocialEndpoints.EventsWait);
+        Assert.NotEqual(now.Version, changed.Version);
+        Assert.Equal(1, changed.Messages);
+
+        // A version the server does not hold, as after a restart, answers at once.
+        var stale = await ReadAsync<SocialEventsResponse>(await bia.GetAsync(new Uri("/social/events?since=1", UriKind.Relative), Ct));
+        Assert.Equal(changed.Version, stale.Version);
+        ana.Dispose();
+        bia.Dispose();
+    }
+
     private static async Task BefriendAsync(HttpClient ana, HttpClient bia)
     {
         (await ana.PostAsync(new Uri("/people/bia/friendship", UriKind.Relative), null, Ct)).EnsureSuccessStatusCode();

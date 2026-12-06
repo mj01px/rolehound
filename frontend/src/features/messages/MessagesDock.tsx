@@ -5,6 +5,7 @@ import { Alert } from '../../ui/Alert'
 import { icons } from '../../app/navIcons'
 import { Chat } from '../social/Chat'
 import { displayName, lastLine, shortTime, usePeople, useSocialUnread, type PersonSummary } from '../social/api'
+import { useSocialEvents } from '../social/events'
 import { UnreadTitle } from './UnreadTitle'
 import { HoundAvatar } from './HoundAvatar'
 import { Ticks } from './Ticks'
@@ -23,6 +24,7 @@ const initial = (person: PersonSummary) => displayName(person).replace('@', '')[
  * opens inside it. Collapsed, it shows the unread count.
  */
 export function MessagesDock() {
+  useSocialEvents()
   const unread = useSocialUnread().data?.messages ?? 0
   return (
     <>
@@ -34,7 +36,7 @@ export function MessagesDock() {
 
 function Dock({ unread }: { unread: number }) {
   const dock = useDock()
-  const people = usePeople(dock.open)
+  const people = usePeople()
   // Newest conversation first, then friends you never talked to, by name.
   const friends = (people.data ?? [])
     .filter((p) => p.relation === 'friends')

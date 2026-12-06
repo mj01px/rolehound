@@ -58,6 +58,9 @@ public sealed record SendMessageRequest(string? Body, Guid? JobId);
 
 public sealed record UnreadResponse(int Messages, int Requests);
 
+/// <summary>What <c>GET /social/events</c> answers: the person's version and the unread counts at that moment.</summary>
+public sealed record SocialEventsResponse(long Version, int Messages, int Requests);
+
 /// <summary>
 /// Profiles, friendships and messages between Rolehound users. Inside the app only, for
 /// signed-in people. Messages go only between friends; shared jobs open for the friend.
@@ -70,6 +73,12 @@ internal static class SocialEndpoints
     /// <summary>How much of the newest message the list shows.</summary>
     public const int PreviewLength = 90;
 
+    /// <summary>
+    /// How long <c>GET /social/events</c> holds a request when nothing changes. Under the 100 s
+    /// Cloudflare gives a proxied request, and short enough that a dropped connection is noticed.
+    /// </summary>
+    public static readonly TimeSpan EventsWait = TimeSpan.FromSeconds(25);
+
     public static IEndpointRouteBuilder MapSocialEndpoints(this IEndpointRouteBuilder endpoints)
     {
         var people = endpoints.MapGroup("/people").WithTags("Social");
@@ -81,6 +90,7 @@ internal static class SocialEndpoints
         people.MapPost("/{username}/messages", Send);
         people.MapPost("/{username}/messages/read", MarkRead);
         endpoints.MapGet("/social/unread", Unread).WithTags("Social");
+        endpoints.MapGet("/social/events", Events).WithTags("Social");
         endpoints.MapGet("/profile/public", MySettings).WithTags("Social");
         endpoints.MapPut("/profile/public", SaveSettings).WithTags("Social");
         return endpoints;
@@ -132,7 +142,7 @@ internal static class SocialEndpoints
 
     /// <summary>Asks for the friendship; when the other person had already asked, accepts it.</summary>
     private static async Task<Results<Ok<PersonProfile>, ProblemHttpResult>> Befriend(
-        string username, ClaimsPrincipal principal, RolehoundDbContext db, TelegramNotifier telegram, TimeProvider time, CancellationToken ct)
+        string username, ClaimsPrincipal principal, RolehoundDbContext db, TelegramNotifier telegram, SocialSignals signals, TimeProvider time, CancellationToken ct)
     {
         var me = principal.GetUserId();
         var other = await FindAsync(db, username, me, ct);
@@ -155,11 +165,12 @@ internal static class SocialEndpoints
             await db.SaveChangesAsync(ct);
         }
 
+        signals.Notify(me, other.Id);
         return await Profile(username, principal, db, ct);
     }
 
     /// <summary>Cancels a request, declines one, or ends a friendship. The messages stay for both.</summary>
-    private static async Task<Results<NoContent, ProblemHttpResult>> Unfriend(string username, ClaimsPrincipal principal, RolehoundDbContext db, CancellationToken ct)
+    private static async Task<Results<NoContent, ProblemHttpResult>> Unfriend(string username, ClaimsPrincipal principal, RolehoundDbContext db, SocialSignals signals, CancellationToken ct)
     {
         var me = principal.GetUserId();
         var other = await FindAsync(db, username, me, ct);
@@ -169,6 +180,7 @@ internal static class SocialEndpoints
         }
 
         await db.Friendships.Where(f => (f.RequesterId == me && f.AddresseeId == other.Id) || (f.RequesterId == other.Id && f.AddresseeId == me)).ExecuteDeleteAsync(ct);
+        signals.Notify(me, other.Id);
         return TypedResults.NoContent();
     }
 
@@ -232,7 +244,7 @@ internal static class SocialEndpoints
     }
 
     private static async Task<Results<Created<MessageItem>, ValidationProblem, ProblemHttpResult>> Send(
-        string username, SendMessageRequest request, ClaimsPrincipal principal, RolehoundDbContext db, TelegramNotifier telegram, TimeProvider time, CancellationToken ct)
+        string username, SendMessageRequest request, ClaimsPrincipal principal, RolehoundDbContext db, TelegramNotifier telegram, SocialSignals signals, TimeProvider time, CancellationToken ct)
     {
         var body = request.Body?.Trim() ?? string.Empty;
         if (body.Length > DirectMessage.MaxBody)
@@ -279,6 +291,7 @@ internal static class SocialEndpoints
         var message = new DirectMessage { SenderId = me, RecipientId = other.Id, Body = body, JobId = request.JobId, CreatedAt = time.GetUtcNow() };
         db.DirectMessages.Add(message);
         await db.SaveChangesAsync(ct);
+        signals.Notify(other.Id, me);
 
         // One Telegram notice per batch of unread messages, never the text itself.
         if (firstUnread)
@@ -289,7 +302,8 @@ internal static class SocialEndpoints
         return TypedResults.Created($"/people/{other.UserName}/messages", new MessageItem(message.Id, true, message.Body, shared, message.CreatedAt, null));
     }
 
-    private static async Task<Results<NoContent, ProblemHttpResult>> MarkRead(string username, ClaimsPrincipal principal, RolehoundDbContext db, TimeProvider time, CancellationToken ct)
+    private static async Task<Results<NoContent, ProblemHttpResult>> MarkRead(
+        string username, ClaimsPrincipal principal, RolehoundDbContext db, SocialSignals signals, TimeProvider time, CancellationToken ct)
     {
         var me = principal.GetUserId();
         var other = await FindAsync(db, username, me, ct);
@@ -299,7 +313,13 @@ internal static class SocialEndpoints
         }
 
         var now = time.GetUtcNow();
-        await db.DirectMessages.Where(m => m.SenderId == other.Id && m.RecipientId == me && m.ReadAt == null).ExecuteUpdateAsync(s => s.SetProperty(m => m.ReadAt, now), ct);
+        var read = await db.DirectMessages.Where(m => m.SenderId == other.Id && m.RecipientId == me && m.ReadAt == null).ExecuteUpdateAsync(s => s.SetProperty(m => m.ReadAt, now), ct);
+        if (read > 0)
+        {
+            // The friend's chat turns the checks green; the reader's other tabs drop the count.
+            signals.Notify(other.Id, me);
+        }
+
         return TypedResults.NoContent();
     }
 
@@ -309,6 +329,20 @@ internal static class SocialEndpoints
         var messages = await db.DirectMessages.CountAsync(m => m.RecipientId == me && m.ReadAt == null, ct);
         var requests = await db.Friendships.CountAsync(f => f.AddresseeId == me && f.AcceptedAt == null, ct);
         return TypedResults.Ok(new UnreadResponse(messages, requests));
+    }
+
+    /// <summary>
+    /// Waits until something social changes for the person, then answers with the new version and
+    /// the unread counts. Without <paramref name="since"/>, or with a version that is not the
+    /// current one, it answers at once. The browser asks again right away, so one request is
+    /// always waiting: new messages, read receipts and requests show up within a network trip.
+    /// </summary>
+    private static async Task<Ok<SocialEventsResponse>> Events(long? since, ClaimsPrincipal principal, RolehoundDbContext db, SocialSignals signals, CancellationToken ct)
+    {
+        var me = principal.GetUserId();
+        var version = since is { } known ? await signals.WaitAsync(me, known, EventsWait, ct) : signals.Version(me);
+        var unread = await Unread(principal, db, ct);
+        return TypedResults.Ok(new SocialEventsResponse(version, unread.Value!.Messages, unread.Value.Requests));
     }
 
     private static async Task<Ok<PublicProfileResponse>> MySettings(ClaimsPrincipal principal, RolehoundDbContext db, CancellationToken ct)
