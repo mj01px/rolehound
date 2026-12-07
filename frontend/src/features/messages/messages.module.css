@@ -291,6 +291,7 @@
 .message {
   display: flex;
   flex-direction: column;
+  align-self: flex-start;
   align-items: flex-start;
   gap: 8px;
   max-width: 88%;

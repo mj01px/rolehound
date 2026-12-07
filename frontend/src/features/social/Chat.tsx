@@ -32,8 +32,9 @@ export function Chat({ username }: { username: string }) {
   const [error, setError] = useState<unknown>(null)
   const [draft, setDraft] = useState('')
   const [sending, setSending] = useState(false)
-  // Messages typed here that the server has not confirmed: on their way, or failed.
-  const [outbox, setOutbox] = useState<{ key: number; body: string; failed: boolean }[]>([])
+  // Messages typed here that the server has not confirmed: on their way, or failed. `after`: the
+  // newest message when it was typed, in the server's clock.
+  const [outbox, setOutbox] = useState<{ key: number; body: string; failed: boolean; after: string | undefined }[]>([])
   const list = useRef<HTMLOListElement>(null)
   const stickToBottom = useRef(true)
   const busy = useRef(false)
@@ -137,7 +138,7 @@ export function Chat({ username }: { username: string }) {
     const key = Date.now()
     setSending(true)
     stickToBottom.current = true
-    setOutbox((current) => [...current, { key, body, failed: false }])
+    setOutbox((current) => [...current, { key, body, failed: false, after: messages.at(-1)?.createdAt }])
     setDraft('')
     await deliver(key, body)
     setSending(false)
@@ -184,21 +185,24 @@ export function Chat({ username }: { username: string }) {
             </span>
           </li>
         ))}
-        {outbox.map((pending) => (
-          <li key={pending.key} className={`${styles.message} ${styles.mine}`}>
-            <span className={styles.messageText}>{pending.body}</span>
-            <span className={styles.when}>
-              {pending.failed ? (
-                <button type="button" className={styles.retry} onClick={() => void deliver(pending.key, pending.body)}>
-                  Não enviada. Tentar de novo
-                </button>
-              ) : (
-                'Enviando'
-              )}
-              <Ticks state="pending" />
-            </span>
-          </li>
-        ))}
+        {outbox
+          // The events answer can bring the sent message before the send itself returns: show it once.
+          .filter((pending) => !messages.some((m) => m.mine && m.body === pending.body && (pending.after === undefined || m.createdAt > pending.after)))
+          .map((pending) => (
+            <li key={pending.key} className={`${styles.message} ${styles.mine}`}>
+              <span className={styles.messageText}>{pending.body}</span>
+              <span className={styles.when}>
+                {pending.failed ? (
+                  <button type="button" className={styles.retry} onClick={() => void deliver(pending.key, pending.body)}>
+                    Não enviada. Tentar de novo
+                  </button>
+                ) : (
+                  'Enviando'
+                )}
+                <Ticks state="pending" />
+              </span>
+            </li>
+          ))}
       </ol>
       {chat.isError && <Alert>{errorMessage(chat.error)}</Alert>}
       {error !== null && <Alert>{errorMessage(error)}</Alert>}
