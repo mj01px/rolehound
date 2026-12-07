@@ -3,12 +3,11 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { errorMessage } from '../../lib/api'
 import { Alert } from '../../ui/Alert'
 import { Button } from '../../ui/Button'
-import { useFollow } from '../companies/api'
 import { useEnterFunnel } from '../funnel/api'
 import { AtsPanel } from '../ats/AtsPanel'
 import { PitchPanel } from '../pitch/PitchPanel'
 import { ResumePanel } from '../resume/ResumePanel'
-import { useArchive, useJob, useRestore } from './api'
+import { useArchive, useJob, useRestore, type MarketSalary } from './api'
 import { ago, archiveReasonLabel, archiveReasons, seniorityLabels, sourceLabels, workModeLabels, type ArchiveReason } from './labels'
 import styles from './jobs.module.css'
 
@@ -111,7 +110,7 @@ function JobDetail({ id }: { id: string }) {
     return <p className={styles.muted}>Carregando…</p>
   }
 
-  const { job, description, url, matchedGroups, archivedAt, archiveNote, addedByUser, applicationId, company } = detail.data
+  const { job, description, url, matchedGroups, archivedAt, archiveNote, addedByUser, applicationId } = detail.data
   const meta = [
     job.company,
     job.location,
@@ -137,10 +136,10 @@ function JobDetail({ id }: { id: string }) {
             </span>
           )}
           {job.isNew && <span className={styles.markerQuiet}>Nova</span>}
-          {company && <FollowCompanyBell company={company} />}
         </div>
         <h3 className={styles.drawerTitle}>{job.title}</h3>
         {meta && <p className={styles.rowMeta}>{meta}</p>}
+        {job.market && <MarketLine market={job.market} />}
       </header>
 
       <div className={styles.actions}>
@@ -313,66 +312,20 @@ function ArchiveDialog({ id, onClose }: { id: string; onClose: () => void }) {
   )
 }
 
-/** The bell at the top of the job: opens a dialog to follow (or stop following) the company behind it. */
-function FollowCompanyBell({ company }: { company: { targetId: string; name: string; following: boolean } }) {
-  const [asking, setAsking] = useState(false)
-  const on = company.following
-  const label = on ? `Avisos de vagas da ${company.name}: ligados` : `Avisos de vagas da ${company.name}`
+const reais = (value: number) => `R$ ${value.toLocaleString('pt-BR')}`
+
+/** Market pay next to the job's own: what CLT hires for the closest occupation were paid, with its source and limits. */
+function MarketLine({ market }: { market: MarketSalary }) {
+  const where = market.area === 'Brasil' ? 'no Brasil' : `em ${market.area}`
   return (
-    <>
-      <button type="button" className={on ? `${styles.bell} ${styles.bellOn}` : styles.bell} aria-label={label} title={label} onClick={() => setAsking(true)}>
-        <svg
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill={on ? 'currentColor' : 'none'}
-          stroke="currentColor"
-          strokeWidth="1.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
-          <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
-        </svg>
-      </button>
-      {asking && <FollowDialog company={company} onClose={() => setAsking(false)} />}
-    </>
-  )
-}
-
-function FollowDialog({ company, onClose }: { company: { targetId: string; name: string; following: boolean }; onClose: () => void }) {
-  const dialog = useRef<HTMLDialogElement>(null)
-  const follow = useFollow(company.targetId)
-  const on = company.following
-
-  useEffect(() => {
-    dialog.current?.showModal()
-  }, [])
-
-  return (
-    <dialog ref={dialog} className={styles.dialog} onCancel={onClose} onClose={onClose} aria-labelledby="follow-title">
-      <div className={styles.dialogForm}>
-        <div className={styles.dialogHead}>
-          <h2 id="follow-title" className={styles.dialogTitle}>
-            {on ? `Parar de avisar vagas da ${company.name}?` : `Avisar vagas novas da ${company.name}?`}
-          </h2>
-          <p className={styles.muted}>
-            {on
-              ? `Você não vai mais receber aviso quando a ${company.name} abrir vagas. As vagas dela continuam aparecendo na sua lista.`
-              : `Quando a ${company.name} abrir uma vaga que combina com o seu perfil, você recebe um aviso nas notificações e no Telegram, se ele estiver conectado.`}
-          </p>
-        </div>
-        {follow.isError && <Alert>{errorMessage(follow.error)}</Alert>}
-        <div className={styles.dialogActions}>
-          <Button variant="ghost" onClick={onClose}>
-            Cancelar
-          </Button>
-          <Button onClick={() => follow.mutate(!on, { onSuccess: onClose })} disabled={follow.isPending}>
-            {on ? 'Parar de avisar' : 'Avisar'}
-          </Button>
-        </div>
-      </div>
-    </dialog>
+    <div className={styles.market}>
+      <p className={styles.marketValue}>
+        Mercado CLT: {reais(market.median)} <span className={styles.marketHint}>mediana</span>
+      </p>
+      <p className={styles.marketNote}>
+        Metade das {market.hires.toLocaleString('pt-BR')} contratações de {market.occupation} {where}, de {market.period}, ganhou entre {reais(market.low)} e {reais(market.high)}.
+        Fonte: Novo CAGED. Não inclui PJ nem bônus, e a ocupação é a mais próxima do título.
+      </p>
+    </div>
   )
 }

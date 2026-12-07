@@ -448,6 +448,11 @@ namespace Rolehound.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("user_id");
 
+                    b.Property<string>("AssistantModel")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("assistant_model");
+
                     b.Property<string>("EncryptedKey")
                         .HasColumnType("text")
                         .HasColumnName("encrypted_key");
@@ -1523,6 +1528,125 @@ namespace Rolehound.Api.Infrastructure.Persistence.Migrations
                     b.ToTable("score_profiles", (string)null);
                 });
 
+            modelBuilder.Entity("Rolehound.Api.Features.Social.DirectMessage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("body");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("JobId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("job_id");
+
+                    b.Property<DateTimeOffset?>("ReadAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("read_at");
+
+                    b.Property<Guid>("RecipientId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("recipient_id");
+
+                    b.Property<Guid>("SenderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("sender_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_direct_messages");
+
+                    b.HasIndex("JobId")
+                        .HasDatabaseName("ix_direct_messages_job_id");
+
+                    b.HasIndex("RecipientId", "ReadAt")
+                        .HasDatabaseName("ix_direct_messages_recipient_id_read_at");
+
+                    b.HasIndex("SenderId", "RecipientId", "CreatedAt")
+                        .HasDatabaseName("ix_direct_messages_sender_id_recipient_id_created_at");
+
+                    b.ToTable("direct_messages", (string)null);
+                });
+
+            modelBuilder.Entity("Rolehound.Api.Features.Social.Friendship", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("AcceptedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("accepted_at");
+
+                    b.Property<Guid>("AddresseeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("addressee_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("RequesterId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("requester_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_friendships");
+
+                    b.HasIndex("AddresseeId")
+                        .HasDatabaseName("ix_friendships_addressee_id");
+
+                    b.HasIndex("RequesterId", "AddresseeId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_friendships_requester_id_addressee_id");
+
+                    b.ToTable("friendships", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_friendships_not_self", "requester_id <> addressee_id");
+                        });
+                });
+
+            modelBuilder.Entity("Rolehound.Api.Features.Social.PublicProfile", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<bool>("ShowHeadline")
+                        .HasColumnType("boolean")
+                        .HasColumnName("show_headline");
+
+                    b.Property<bool>("ShowLocation")
+                        .HasColumnType("boolean")
+                        .HasColumnName("show_location");
+
+                    b.Property<bool>("ShowName")
+                        .HasColumnType("boolean")
+                        .HasColumnName("show_name");
+
+                    b.Property<bool>("ShowSkills")
+                        .HasColumnType("boolean")
+                        .HasColumnName("show_skills");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("UserId")
+                        .HasName("pk_public_profiles");
+
+                    b.ToTable("public_profiles", (string)null);
+                });
+
             modelBuilder.Entity("Rolehound.Api.Features.TailoredResume.ResumeGeneration", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1946,6 +2070,56 @@ namespace Rolehound.Api.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_score_profiles_users_user_id");
+                });
+
+            modelBuilder.Entity("Rolehound.Api.Features.Social.DirectMessage", b =>
+                {
+                    b.HasOne("Rolehound.Api.Features.Jobs.Job", null)
+                        .WithMany()
+                        .HasForeignKey("JobId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_direct_messages_jobs_job_id");
+
+                    b.HasOne("Rolehound.Api.Features.Accounts.User", null)
+                        .WithMany()
+                        .HasForeignKey("RecipientId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_direct_messages_users_recipient_id");
+
+                    b.HasOne("Rolehound.Api.Features.Accounts.User", null)
+                        .WithMany()
+                        .HasForeignKey("SenderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_direct_messages_users_sender_id");
+                });
+
+            modelBuilder.Entity("Rolehound.Api.Features.Social.Friendship", b =>
+                {
+                    b.HasOne("Rolehound.Api.Features.Accounts.User", null)
+                        .WithMany()
+                        .HasForeignKey("AddresseeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_friendships_users_addressee_id");
+
+                    b.HasOne("Rolehound.Api.Features.Accounts.User", null)
+                        .WithMany()
+                        .HasForeignKey("RequesterId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_friendships_users_requester_id");
+                });
+
+            modelBuilder.Entity("Rolehound.Api.Features.Social.PublicProfile", b =>
+                {
+                    b.HasOne("Rolehound.Api.Features.Accounts.User", null)
+                        .WithOne()
+                        .HasForeignKey("Rolehound.Api.Features.Social.PublicProfile", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_public_profiles_users_user_id");
                 });
 
             modelBuilder.Entity("Rolehound.Api.Features.TailoredResume.ResumeGeneration", b =>

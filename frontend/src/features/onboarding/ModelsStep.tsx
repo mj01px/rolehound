@@ -13,6 +13,7 @@ const SLOTS: { key: keyof Models; label: string }[] = [
   { key: 'pitchAndAts', label: 'Pitch e análise ATS' },
   { key: 'resume', label: 'Currículo sob medida' },
   { key: 'profileAndFix', label: 'Perfil de score e correção do Dossier' },
+  { key: 'assistant', label: 'Hound, o assistente das Mensagens' },
 ]
 
 export function ModelsStep({ onDone, onBack }: { onDone: () => Promise<void>; onBack?: (() => void) | undefined }) {

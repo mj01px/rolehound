@@ -20,6 +20,8 @@ export interface JobListItem {
   firstSeenAt: string
   closedAtSource: boolean
   archiveReason: string | null
+  /** Pay of full-time CLT hires for the closest occupation (Novo CAGED); null when no occupation fits. */
+  market: MarketSalary | null
 }
 
 export interface JobCounts {
@@ -56,6 +58,17 @@ export interface JobDetail {
   archiveNote: string | null
   /** The company behind the job, when people can follow it. */
   company: { targetId: string; name: string; following: boolean } | null
+}
+
+export interface MarketSalary {
+  occupation: string
+  /** A state abbreviation, or "Brasil" when the job names no state or it has too few hires. */
+  area: string
+  hires: number
+  low: number
+  median: number
+  high: number
+  period: string
 }
 
 export interface JobFilters {

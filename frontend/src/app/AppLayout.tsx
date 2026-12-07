@@ -2,7 +2,10 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router'
 import { ReauthProvider } from '../features/account/ReauthProvider'
+import { STORAGE_KEY } from '../features/assistant/storage'
 import { useMe } from '../features/auth/api'
+import { DockProvider } from '../features/messages/DockProvider'
+import { MessagesDock } from '../features/messages/MessagesDock'
 import { NotificationBell } from '../features/notifications/NotificationBell'
 import { api } from '../lib/api'
 import { Logo } from '../ui/Logo'
@@ -20,6 +23,7 @@ export function AppLayout() {
     mutationFn: () => api.post('/auth/logout'),
     onSuccess: () => {
       queryClient.clear()
+      sessionStorage.removeItem(STORAGE_KEY)
       navigate('/entrar', { replace: true })
     },
   })
@@ -41,58 +45,61 @@ export function AppLayout() {
 
   return (
     <ReauthProvider>
-      <div className={styles.shell}>
-        <Sidebar isAdmin={me?.role === 'admin'} onLogout={() => logout.mutate()} loggingOut={logout.isPending} mobileOpen={menuOpen} onCloseMobile={() => setMenuOpen(false)} />
-        {menuOpen && <div className={styles.backdrop} onClick={() => setMenuOpen(false)} aria-hidden="true" />}
-        <div className={styles.column}>
-          <header className={styles.topbar}>
-            <div className={styles.mobileOnly}>
-              <button type="button" className={styles.iconButton} onClick={() => setMenuOpen(true)} aria-label="Abrir menu" aria-expanded={menuOpen}>
-                {icons.menu}
-              </button>
-              <span className={styles.brand}>
-                <Logo size={20} label="" />
-                rolehound
-              </span>
-            </div>
-            <div className={styles.account}>
-              <Link
-                to="/ajuda"
-                className={inHelp ? `${styles.iconButton} ${styles.current}` : styles.iconButton}
-                aria-label="Ajuda e perguntas frequentes"
-                aria-current={inHelp ? 'page' : undefined}
-                title="Ajuda"
-              >
-                {icons.help}
-              </Link>
-              <NotificationBell />
-              <Link
-                to="/configuracoes"
-                className={inSettings ? `${styles.iconButton} ${styles.current}` : styles.iconButton}
-                aria-label="Configurações"
-                aria-current={inSettings ? 'page' : undefined}
-                title="Configurações"
-              >
-                {icons.settings}
-              </Link>
-              <Link
-                to="/perfil"
-                className={inProfile ? `${styles.profile} ${styles.profileCurrent}` : styles.profile}
-                aria-label="Seu perfil"
-                aria-current={inProfile ? 'page' : undefined}
-                title={me ? `Seu perfil · ${me.username}` : 'Seu perfil'}
-              >
-                <span className={styles.avatar} aria-hidden="true">
-                  {me?.username[0]?.toUpperCase() ?? ''}
+      <DockProvider>
+        <div className={styles.shell}>
+          <Sidebar isAdmin={me?.role === 'admin'} onLogout={() => logout.mutate()} loggingOut={logout.isPending} mobileOpen={menuOpen} onCloseMobile={() => setMenuOpen(false)} />
+          {menuOpen && <div className={styles.backdrop} onClick={() => setMenuOpen(false)} aria-hidden="true" />}
+          <div className={styles.column}>
+            <header className={styles.topbar}>
+              <div className={styles.mobileOnly}>
+                <button type="button" className={styles.iconButton} onClick={() => setMenuOpen(true)} aria-label="Abrir menu" aria-expanded={menuOpen}>
+                  {icons.menu}
+                </button>
+                <span className={styles.brand}>
+                  <Logo size={20} label="" />
+                  rolehound
                 </span>
-              </Link>
-            </div>
-          </header>
-          <main className={styles.content}>
-            <Outlet />
-          </main>
+              </div>
+              <div className={styles.account}>
+                <Link
+                  to="/ajuda"
+                  className={inHelp ? `${styles.iconButton} ${styles.current}` : styles.iconButton}
+                  aria-label="Ajuda e perguntas frequentes"
+                  aria-current={inHelp ? 'page' : undefined}
+                  title="Ajuda"
+                >
+                  {icons.help}
+                </Link>
+                <NotificationBell />
+                <Link
+                  to="/configuracoes"
+                  className={inSettings ? `${styles.iconButton} ${styles.current}` : styles.iconButton}
+                  aria-label="Configurações"
+                  aria-current={inSettings ? 'page' : undefined}
+                  title="Configurações"
+                >
+                  {icons.settings}
+                </Link>
+                <Link
+                  to="/perfil"
+                  className={inProfile ? `${styles.profile} ${styles.profileCurrent}` : styles.profile}
+                  aria-label="Seu perfil"
+                  aria-current={inProfile ? 'page' : undefined}
+                  title={me ? `Seu perfil · ${me.username}` : 'Seu perfil'}
+                >
+                  <span className={styles.avatar} aria-hidden="true">
+                    {me?.username[0]?.toUpperCase() ?? ''}
+                  </span>
+                </Link>
+              </div>
+            </header>
+            <main className={styles.content}>
+              <Outlet />
+            </main>
+          </div>
         </div>
-      </div>
+        <MessagesDock />
+      </DockProvider>
     </ReauthProvider>
   )
 }

@@ -6,11 +6,6 @@
 }
 
 .header,
-.detailHeader {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
 
 .title {
   margin: 0;
@@ -213,19 +208,8 @@
 
 .statusTag,
 .closedTag,
-.overdueTag {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  line-height: 16px;
-  color: var(--muted);
-}
 
 .closedTag,
-.overdueTag {
-  color: var(--amber);
-}
 
 /*
  * Dropping: only the card area of the column lights up, in its stage's color (--stage),

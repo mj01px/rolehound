@@ -44,7 +44,7 @@ internal static class AccountData
                 user.OnboardingCompletedAt,
             },
             aiModels = await db.AiSettings.AsNoTracking().Where(s => s.UserId == userId)
-                .Select(s => new { s.PitchAndAtsModel, s.ResumeModel, s.ProfileAndFixModel, hasKey = s.EncryptedKey != null })
+                .Select(s => new { s.PitchAndAtsModel, s.ResumeModel, s.ProfileAndFixModel, s.AssistantModel, hasKey = s.EncryptedKey != null })
                 .SingleOrDefaultAsync(ct),
             aiUsage = await db.AiUsage.AsNoTracking().Where(u => u.UserId == userId).OrderBy(u => u.At)
                 .Select(u => new { feature = u.Feature.ToString(), u.Model, u.PromptTokens, u.CompletionTokens, u.Succeeded, u.At })
@@ -99,6 +99,15 @@ internal static class AccountData
                 .Select(g => new { g.JobId, g.Language, status = g.Status.ToString().ToLowerInvariant(), g.Error, g.Model, g.CreatedAt, document = Parse(g.Document), changes = Parse(g.Changes), cuts = Parse(g.Cuts) }),
             sampleLabels = await db.SampleItems.AsNoTracking().Where(s => s.UserId == userId).OrderBy(s => s.Month)
                 .Select(s => new { s.Month, s.Title, s.Company, s.Score, shownWorkMode = s.ShownWorkMode.ToString(), status = s.Status.ToString(), s.Relevant, s.WorkModeRight })
+                .ToListAsync(ct),
+            publicProfile = await db.PublicProfiles.AsNoTracking().Where(p => p.UserId == userId)
+                .Select(p => new { p.ShowName, p.ShowHeadline, p.ShowLocation, p.ShowSkills, p.UpdatedAt })
+                .SingleOrDefaultAsync(ct),
+            friendships = await db.Friendships.AsNoTracking().Where(f => f.RequesterId == userId || f.AddresseeId == userId)
+                .Join(db.Users.AsNoTracking(), f => f.RequesterId == userId ? f.AddresseeId : f.RequesterId, u => u.Id, (f, u) => new { with = u.UserName, askedByMe = f.RequesterId == userId, f.CreatedAt, f.AcceptedAt })
+                .ToListAsync(ct),
+            messages = await db.DirectMessages.AsNoTracking().Where(m => m.SenderId == userId || m.RecipientId == userId).OrderBy(m => m.CreatedAt)
+                .Join(db.Users.AsNoTracking(), m => m.SenderId == userId ? m.RecipientId : m.SenderId, u => u.Id, (m, u) => new { with = u.UserName, sentByMe = m.SenderId == userId, m.Body, m.JobId, m.CreatedAt, m.ReadAt })
                 .ToListAsync(ct),
             securityEvents = await db.SecurityEvents.AsNoTracking().Where(e => e.UserId == userId).OrderBy(e => e.OccurredAt)
                 .Select(e => new { type = e.Type.ToString(), e.IpAddress, e.OccurredAt })

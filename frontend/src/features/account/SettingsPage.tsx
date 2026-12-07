@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { api } from '../../lib/api'
+import { PublicProfileSection } from '../social/PublicProfileSection'
 import { AiSection, DossierSection, TelegramSection, UsageSection } from './SettingsSections'
 import { usageQuery } from './usage'
 import styles from './account.module.css'
@@ -32,6 +33,7 @@ export function SettingsPage() {
       <DossierSection />
       <UsageSection />
       <TelegramSection />
+      <PublicProfileSection />
     </div>
   )
 }

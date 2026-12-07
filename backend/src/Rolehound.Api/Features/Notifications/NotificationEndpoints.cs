@@ -14,7 +14,7 @@ namespace Rolehound.Api.Features.Notifications;
 /// <summary>
 /// Something that needs the person, and where it gets done. <see cref="Id"/> names what it tells
 /// (kind plus the moment or item it is about), so a read one comes back only when that changes. <see cref="Kind"/> is one
-/// of model, overdue, sample, highlights, company, collection and source (admins only); <see cref="Link"/> is a path in the app.
+/// of model, overdue, sample, highlights, company, collection, connector, friend, message and source (admins only); <see cref="Link"/> is a path in the app.
 /// </summary>
 public sealed record Notification(string Id, string Kind, string Title, string Detail, string Link);
 
@@ -132,6 +132,32 @@ internal static class NotificationEndpoints
                 "/empresas"));
         }
 
+        // Friendship requests waiting for an answer, and unread messages, one per friend.
+        var requests = await db.Friendships.AsNoTracking()
+            .Where(f => f.AddresseeId == userId && f.AcceptedAt == null)
+            .Join(db.Users.AsNoTracking(), f => f.RequesterId, u => u.Id, (f, u) => new { f.Id, u.UserName })
+            .ToListAsync(ct);
+        foreach (var request in requests)
+        {
+            result.Add(new Notification($"friend:{request.Id}", "friend", $"@{request.UserName} quer ser seu amigo", "Aceite para trocar mensagens e mandar vagas.", $"/amigos/{request.UserName}"));
+        }
+
+        var unread = await db.DirectMessages.AsNoTracking()
+            .Where(m => m.RecipientId == userId && m.ReadAt == null)
+            .GroupBy(m => m.SenderId)
+            .Select(g => new { Sender = g.Key, Count = g.Count(), Latest = g.Max(m => m.CreatedAt) })
+            .Join(db.Users.AsNoTracking(), g => g.Sender, u => u.Id, (g, u) => new { g.Count, g.Latest, u.UserName })
+            .ToListAsync(ct);
+        foreach (var chat in unread.OrderByDescending(c => c.Latest))
+        {
+            result.Add(new Notification(
+                $"message:{chat.UserName}:{chat.Latest.ToUnixTimeMilliseconds()}",
+                "message",
+                chat.Count == 1 ? $"Nova mensagem de @{chat.UserName}" : $"{chat.Count} mensagens novas de @{chat.UserName}",
+                "Abra a conversa para ler.",
+                $"/amigos/{chat.UserName}?conversa={chat.UserName}"));
+        }
+
         if (principal.IsInRole(nameof(Accounts.UserRole.Admin)))
         {
             var troubled = await db.SourceTargets.AsNoTracking()
@@ -211,6 +237,7 @@ internal static class NotificationEndpoints
             (settings.PitchAndAtsModel, "pitch e análise ATS"),
             (settings.ResumeModel, "currículo"),
             (settings.ProfileAndFixModel, "perfil de score e correção do Dossier"),
+            (settings.AssistantModel, "Hound"),
         ];
 
         var result = new List<Notification>();

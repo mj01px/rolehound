@@ -202,3 +202,15 @@
     transition: none;
   }
 }
+
+/* Unread messages and friendship requests, after the item's name. */
+.count {
+  margin-left: auto;
+  min-width: 18px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--signal-wash);
+  color: var(--signal);
+  font: 600 11px/18px var(--font-sans);
+  text-align: center;
+}

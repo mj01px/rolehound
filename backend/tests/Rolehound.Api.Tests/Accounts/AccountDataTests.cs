@@ -124,6 +124,6 @@ public sealed class SuggestedModelsTests(ApiFactory factory) : ApiTest(factory)
 
         var settings = await ReadAsync<AiSettingsResponse>(await ana.GetAsync(new Uri("/ai/settings", UriKind.Relative), Ct));
 
-        Assert.Equal(new ModelsDto("deepseek/deepseek-chat", "anthropic/claude-sonnet-4.5", "google/gemini-2.5-flash"), settings.Suggested);
+        Assert.Equal(new ModelsDto("deepseek/deepseek-chat", "anthropic/claude-sonnet-4.5", "google/gemini-2.5-flash", "deepseek/deepseek-chat"), settings.Suggested);
     }
 }

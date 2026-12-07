@@ -3,7 +3,7 @@
   flex-direction: column;
   gap: 24px;
   max-width: 880px;
-  /* Room for the floating add button, so it never covers the last job. */
+  /* Room for the Mensagens bar, so it never covers the last job. */
   padding-bottom: 56px;
 }
 
@@ -13,6 +13,16 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
+}
+
+.addIcon {
+  display: grid;
+  margin-left: -2px;
+}
+
+.addIcon svg {
+  width: 16px;
+  height: 16px;
 }
 
 .title {
@@ -175,39 +185,6 @@
 }
 
 /* Floating add button, bottom right, under the job panel when that is open. */
-.fab {
-  position: fixed;
-  right: 32px;
-  bottom: 32px;
-  z-index: 20;
-  display: grid;
-  place-items: center;
-  width: 56px;
-  height: 56px;
-  border: 0;
-  border-radius: 16px;
-  background: var(--action);
-  color: var(--on-action);
-  cursor: pointer;
-  transition: transform 120ms ease, background 120ms ease;
-}
-
-.fab svg {
-  width: 26px;
-  height: 26px;
-  stroke-width: 2;
-}
-
-.fab:hover {
-  background: var(--action-hover);
-  transform: translateY(-1px);
-}
-
-.fab:active {
-  transform: none;
-}
-
-.fab:focus-visible,
 .clearAll:focus-visible,
 .searchClear:focus-visible {
   outline: 2px solid var(--signal-bright);
@@ -224,11 +201,6 @@
 
   .searchBox {
     grid-area: search;
-  }
-
-  .fab {
-    right: 20px;
-    bottom: 20px;
   }
 
   /* Wrap, never scroll: a scrolling row would clip the filter menus. */
@@ -269,7 +241,8 @@
   text-decoration: none;
 }
 
-.row:hover {
+.row:hover,
+.rowItem:hover .row {
   background: var(--surface);
 }
 
@@ -332,6 +305,36 @@
 
 .rowWarn {
   color: var(--amber);
+}
+
+/* The row is a link; the send button sits beside it, under the date, so it is not nested in the link. */
+.rowItem {
+  position: relative;
+}
+
+.rowShare {
+  position: absolute;
+  right: 4px;
+  bottom: 8px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--faint);
+  cursor: pointer;
+}
+
+.rowShare:hover {
+  color: var(--ink);
+  background: var(--surface-raised);
+}
+
+.rowShare:focus-visible {
+  outline: 2px solid var(--signal-bright);
+  outline-offset: 2px;
 }
 
 .rowWhen {
@@ -534,6 +537,10 @@
   .rowWhen {
     display: none;
   }
+
+  .rowMain {
+    padding-right: 28px;
+  }
 }
 
 /* Job detail in a side panel over the list. Full screen on phones. */
@@ -640,41 +647,6 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
-}
-
-/* Follow the company: a bell pinned to the right of the score line. */
-.bell {
-  margin-left: auto;
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border: 1px solid var(--border-control);
-  border-radius: 50%;
-  background: none;
-  color: var(--muted);
-  cursor: pointer;
-}
-
-.bell:hover {
-  color: var(--ink);
-  background: var(--surface-raised);
-}
-
-.bell:focus-visible {
-  outline: 2px solid var(--signal-bright);
-  outline-offset: 2px;
-}
-
-.bellOn {
-  border-color: transparent;
-  background: var(--signal-wash);
-  color: var(--signal);
-}
-
-.bellOn:hover {
-  background: var(--signal-wash);
-  color: var(--signal);
 }
 
 .points {
@@ -872,4 +844,33 @@
   .drawerBody {
     padding: 20px var(--space-4) 32px;
   }
+}
+
+/* Market pay from public hiring data (Novo CAGED): a reference, with its source and limits. */
+.market {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.marketValue {
+  margin: 0;
+  font: 500 13px/18px var(--font-sans);
+  color: var(--ink);
+}
+
+.marketHint {
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.marketNote {
+  margin: 0;
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--faint);
 }

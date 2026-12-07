@@ -81,6 +81,12 @@ public sealed class RolehoundDbContext(DbContextOptions<RolehoundDbContext> opti
 
     public DbSet<Features.Companies.ConnectorRequest> ConnectorRequests => Set<Features.Companies.ConnectorRequest>();
 
+    public DbSet<Features.Social.PublicProfile> PublicProfiles => Set<Features.Social.PublicProfile>();
+
+    public DbSet<Features.Social.Friendship> Friendships => Set<Features.Social.Friendship>();
+
+    public DbSet<Features.Social.DirectMessage> DirectMessages => Set<Features.Social.DirectMessage>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);

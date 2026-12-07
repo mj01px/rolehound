@@ -1,0 +1,23 @@
+/* A prompt to copy, inside an assistant message: mono, read only, scrolls on its own. */
+.textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--bg);
+  border: 1px solid var(--border-control);
+  color: var(--ink);
+  font: 400 14px/20px var(--font-sans);
+  resize: vertical;
+  outline: none;
+}
+
+.textarea:focus-visible {
+  outline: 2px solid var(--signal-bright);
+  outline-offset: 2px;
+}
+
+.prompt {
+  font: 400 12px/18px var(--font-mono);
+  min-height: 160px;
+}

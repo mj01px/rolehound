@@ -8,7 +8,9 @@ using Rolehound.Api.Features.Collection;
 using Rolehound.Api.Features.Companies;
 using Rolehound.Api.Features.Funnel;
 using Rolehound.Api.Features.Jobs;
+using Rolehound.Api.Features.Assistant;
 using Rolehound.Api.Features.Pitch;
+using Rolehound.Api.Features.Social;
 using Rolehound.Api.Features.TailoredResume;
 using Rolehound.Api.Features.Telegram;
 using Rolehound.Api.Features.Dossier;
@@ -32,6 +34,7 @@ builder.Services.AddAi(builder.Configuration);
 builder.Services.AddCollection(builder.Configuration);
 builder.Services.AddTailoredResume(builder.Configuration);
 builder.Services.AddTelegram(builder.Configuration);
+builder.Services.AddSingleton<SocialSignals>();
 
 var app = builder.Build();
 
@@ -49,6 +52,9 @@ app.MapConnectorRequestEndpoints();
 app.MapJobEndpoints();
 app.MapFunnelEndpoints();
 app.MapPitchEndpoints();
+app.MapInterviewPromptEndpoints();
+app.MapAssistantEndpoints();
+app.MapSocialEndpoints();
 app.MapResumeEndpoints();
 app.MapAtsEndpoints();
 app.MapTailoredResumeEndpoints();

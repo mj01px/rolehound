@@ -15,6 +15,7 @@ internal sealed class AiSettingsConfiguration : IEntityTypeConfiguration<AiSetti
         builder.Property(s => s.PitchAndAtsModel).HasMaxLength(120);
         builder.Property(s => s.ResumeModel).HasMaxLength(120);
         builder.Property(s => s.ProfileAndFixModel).HasMaxLength(120);
+        builder.Property(s => s.AssistantModel).HasMaxLength(120);
         builder.Ignore(s => s.HasKey);
         builder.Ignore(s => s.HasModels);
         builder.HasOne<User>().WithOne().HasForeignKey<AiSettings>(s => s.UserId).OnDelete(DeleteBehavior.Cascade);

@@ -11,6 +11,9 @@ public enum AiSlot
 
     /// <summary>Score profile generation and Dossier fix.</summary>
     ProfileAndFix,
+
+    /// <summary>The Hound, the assistant in the Mensagens bar.</summary>
+    Assistant,
 }
 
 /// <summary>What a call was for, as logged in <see cref="AiUsage"/>.</summary>
@@ -22,6 +25,9 @@ public enum AiFeature
     Pitch,
     Ats,
     Resume,
+    AssistantHelp,
+    AssistantJob,
+    AssistantApply,
 }
 
 /// <summary>One per person: their OpenRouter key, encrypted, and their models.</summary>
@@ -49,6 +55,9 @@ public sealed class AiSettings
 
     public string? ProfileAndFixModel { get; set; }
 
+    /// <summary>The Hound's model. Null for people who chose models before it had its own: it uses the Pitch and ATS one.</summary>
+    public string? AssistantModel { get; set; }
+
     public DateTimeOffset UpdatedAt { get; set; }
 
     public bool HasKey => EncryptedKey is not null;
@@ -60,6 +69,7 @@ public sealed class AiSettings
         AiSlot.PitchAndAts => PitchAndAtsModel,
         AiSlot.Resume => ResumeModel,
         AiSlot.ProfileAndFix => ProfileAndFixModel,
+        AiSlot.Assistant => AssistantModel ?? PitchAndAtsModel,
         _ => null,
     };
 }

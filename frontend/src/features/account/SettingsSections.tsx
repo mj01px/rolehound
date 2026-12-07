@@ -71,6 +71,8 @@ export function AiSection() {
                   <dd>{settings.data.models.resume}</dd>
                   <dt>Perfil:</dt>
                   <dd>{settings.data.models.profileAndFix}</dd>
+                  <dt>Hound:</dt>
+                  <dd>{settings.data.models.assistant}</dd>
                 </dl>
               ) : (
                 <span className={styles.muted}>Ainda não escolhidos</span>
@@ -211,6 +213,9 @@ const featureLabel: Record<string, string> = {
   pitch: 'Pitch',
   ats: 'Análise ATS',
   resume: 'Currículo adaptado',
+  assistanthelp: 'Hound: dúvidas',
+  assistantjob: 'Hound: vaga',
+  assistantapply: 'Hound: candidatura',
 }
 
 /** Tokens spent on the person's own key, by feature and model (FR-AI-13). */
