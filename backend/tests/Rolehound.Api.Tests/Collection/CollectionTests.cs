@@ -362,6 +362,31 @@ public sealed class CollectionTests(ApiFactory factory) : ApiTest(factory)
         Assert.StartsWith("Tinha vagas e agora não lista nenhuma", emptied.Detail, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task A_source_that_only_asks_to_slow_down_alerts_after_a_day_without_a_good_read()
+    {
+        await CreateUserAsync("rafael@exemplo.test", UserRole.Admin);
+        await AddTargetAsync("exemplo");
+        using var admin = await SignedInAsync("rafael@exemplo.test");
+
+        Factory.JobSource.Lists("exemplo", FakeJobSource.Job("1", "Dev"));
+        await RunAsync();
+        Factory.JobSource.Rejects("exemplo", "rate_limited");
+        await RunAsync();
+        await RunAsync();
+        await RunAsync();
+        Assert.DoesNotContain(await BellAsync(admin), n => n.Kind == "source");
+
+        await using (var scope = Factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<RolehoundDbContext>();
+            await db.CollectionRuns.ExecuteUpdateAsync(s => s.SetProperty(r => r.StartedAt, r => r.StartedAt.AddHours(-25)), Ct);
+        }
+
+        await RunAsync();
+        Assert.Single(await BellAsync(admin), n => n.Kind == "source");
+    }
+
     private static async Task<List<Rolehound.Api.Features.Notifications.Notification>> BellAsync(HttpClient browser) =>
         (await browser.GetFromJsonAsync<List<Rolehound.Api.Features.Notifications.Notification>>("/notifications", Ct))!;
 

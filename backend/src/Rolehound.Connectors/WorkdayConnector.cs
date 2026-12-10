@@ -20,8 +20,11 @@ public sealed partial class WorkdayConnector(HttpClient http) : IJobConnector, I
 
     private static readonly string[] BrazilQueries = ["Brazil", "Brasil"];
     // Workday's API answers fast and big employers list hundreds of jobs in Brazil: a first read takes them all.
-    // One page at a time with a pause: Workday answers 429 to bursts.
+    // One page at a time with a pause, for the list and the jobs alike: Workday answers 429 to bursts.
     private static readonly DetailPages.Limits Details = new(PerRun: 120, FirstRead: 400, Concurrency: 1, Pause: TimeSpan.FromMilliseconds(500));
+
+    /// <summary>The rest before each page of the list: a big employer's list is a burst of pages otherwise.</summary>
+    internal TimeSpan ListPause { get; init; } = TimeSpan.FromSeconds(1);
 
     public JobSource Source => JobSource.Workday;
 
@@ -41,6 +44,7 @@ public sealed partial class WorkdayConnector(HttpClient http) : IJobConnector, I
             var pages = 0;
             for (var offset = 0; offset < total && pages < MaxPages; offset += PageSize, pages++)
             {
+                await Task.Delay(ListPause, ct);
                 using var page = await HttpJson.PostAsync(http, site.Api("jobs"), Query(brazil, query, offset), subject, ct);
                 var root = page.RootElement;
 

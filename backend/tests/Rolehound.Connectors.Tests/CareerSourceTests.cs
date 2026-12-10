@@ -63,7 +63,7 @@ public sealed class CareerSourceTests
             .On("Dev-Ruby_JR3", () => (HttpStatusCode.OK, WorkdaySeveral))
             .On("/jobs", () => (HttpStatusCode.OK, WorkdayList));
 
-        var snapshot = await new WorkdayConnector(new HttpClient(routes)).FetchAsync("acme.wd5/Careers", new HashSet<string>(), Ct);
+        var snapshot = await new WorkdayConnector(new HttpClient(routes)) { ListPause = TimeSpan.Zero }.FetchAsync("acme.wd5/Careers", new HashSet<string>(), Ct);
 
         Assert.Equal(["/job/Brazil-Sao-Paulo/Dev-Python_JR1", "/job/US-TX-Austin/Dev-Ruby_JR3"], snapshot.Jobs.Select(j => j.ExternalId).Order());
         var python = snapshot.Jobs.Single(j => j.Title == "Dev Python");

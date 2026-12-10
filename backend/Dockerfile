@@ -25,7 +25,7 @@ RUN dotnet publish src/Rolehound.Api/Rolehound.Api.csproj -c Release -r linux-x6
 # Full Ubuntu runtime, not chiseled: it carries ICU (pt-BR formatting), tzdata
 # (America/Sao_Paulo), bash for the health check, and zlib and libstdc++ for
 # QuestPDF's native libraries.
-FROM mcr.microsoft.com/dotnet/aspnet:10.0.15-noble@sha256:aac50ceef10391e78a899e3d2ccd00bbafa2dcb56ccf4586cbccf00edb84fc21
+FROM mcr.microsoft.com/dotnet/aspnet:10.0.16-noble@sha256:e4f02c02f087efd118ac2d279306df7ef2c686945dd9e42e53a5666564830cd7
 WORKDIR /app
 COPY --from=build /app ./
 
