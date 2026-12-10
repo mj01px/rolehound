@@ -4,7 +4,7 @@
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
     <!-- Microsoft packages: latest .NET 10 patch (security fixes). Keep in step with the SDK in global.json. -->
-    <MicrosoftPatch>10.0.15</MicrosoftPatch>
+    <MicrosoftPatch>10.0.16</MicrosoftPatch>
   </PropertyGroup>
 
   <ItemGroup Label="API">
