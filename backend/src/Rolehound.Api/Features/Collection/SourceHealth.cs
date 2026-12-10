@@ -20,6 +20,17 @@ public static class SourceHealth
     /// <summary>A full list at least this long that comes back empty opens an incident.</summary>
     public const int EmptiedFrom = 10;
 
+    private const string RateLimited = "rate_limited";
+
+    /// <summary>
+    /// A source that only asks to slow down alerts once it went this long without a good read:
+    /// Workday answers 429 at some hours and lists normally at others.
+    /// </summary>
+    public static readonly TimeSpan RateLimitedFor = TimeSpan.FromHours(24);
+
+    private static Task<bool> ReadWellSinceAsync(RolehoundDbContext db, Guid targetId, DateTimeOffset since, CancellationToken ct) =>
+        db.CollectionRuns.AnyAsync(r => r.TargetId == targetId && r.Error == null && r.StartedAt >= since, ct);
+
     /// <summary>
     /// Updates the target's incident after a read. Returns true when an incident just opened.
     /// <paramref name="complete"/>: the read was a full list (a search term with no results is normal).
@@ -40,7 +51,8 @@ public static class SourceHealth
             .ToListAsync(ct);
 
         string? issue = null;
-        if (run.Error is not null && recent.Count == FailuresInARow - 1 && recent.All(r => r.Error is not null))
+        if (run.Error is not null && recent.Count == FailuresInARow - 1 && recent.All(r => r.Error is not null)
+            && (run.ErrorCode != RateLimited || !await ReadWellSinceAsync(db, target.Id, now - RateLimitedFor, ct)))
         {
             issue = Failing;
         }

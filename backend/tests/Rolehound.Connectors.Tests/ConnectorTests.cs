@@ -77,6 +77,18 @@ public sealed class ConnectorTests
     }
 
     [Fact]
+    public async Task A_429_that_asks_for_a_long_wait_fails_at_once()
+    {
+        var fixture = new Fixture(null, HttpStatusCode.TooManyRequests, TimeSpan.FromMinutes(10));
+        var connector = new LeverConnector(new HttpClient(fixture));
+
+        var error = await Assert.ThrowsAsync<ConnectorException>(() => connector.FetchAsync("exemplo", None, Ct));
+
+        Assert.Equal("rate_limited", error.Code);
+        Assert.Single(fixture.Requested);
+    }
+
+    [Fact]
     public async Task Ashby_keeps_jobs_with_any_place_in_brazil_and_maps_the_stated_work_mode()
     {
         var snapshot = await new AshbyConnector(new HttpClient(new Fixture("ashby.json"))).FetchAsync("exemplo", None, Ct);
@@ -150,7 +162,7 @@ public sealed class ConnectorTests
         Assert.Equal(expected, HtmlText.ToPlain(html).Replace(" \n", "\n", StringComparison.Ordinal).Replace("\n ", "\n", StringComparison.Ordinal));
     }
 
-    private sealed class Fixture(string? file, HttpStatusCode status = HttpStatusCode.OK) : HttpMessageHandler
+    private sealed class Fixture(string? file, HttpStatusCode status = HttpStatusCode.OK, TimeSpan? retryAfter = null) : HttpMessageHandler
     {
         public List<Uri> Requested { get; } = [];
 
@@ -158,7 +170,13 @@ public sealed class ConnectorTests
         {
             Requested.Add(request.RequestUri!);
             var body = file is null ? "{}" : await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "Fixtures", file), cancellationToken);
-            return new HttpResponseMessage(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
+            var response = new HttpResponseMessage(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
+            if (retryAfter is { } wait)
+            {
+                response.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(wait);
+            }
+
+            return response;
         }
     }
 }

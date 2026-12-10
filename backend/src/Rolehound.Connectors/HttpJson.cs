@@ -9,6 +9,12 @@ internal static class HttpJson
 {
     private const int Attempts = 3;
 
+    /// <summary>The wait before the one retry after a 429 that names no wait.</summary>
+    private static readonly TimeSpan RateLimitedPause = TimeSpan.FromSeconds(5);
+
+    /// <summary>A 429 asking for a longer wait fails the read at once instead of holding the collection.</summary>
+    private static readonly TimeSpan MaxRateLimitedWait = TimeSpan.FromSeconds(30);
+
     /// <summary>The largest answer read from a provider; far above any real listing page.</summary>
     public const int MaxResponseBytes = 16 * 1024 * 1024;
 
@@ -92,16 +98,24 @@ internal static class HttpJson
                     throw new ConnectorException("target_closed", $"{subject}: a fonte pede login para mostrar as vagas.");
                 }
 
-                var transient = response.StatusCode == HttpStatusCode.TooManyRequests || (int)response.StatusCode >= 500;
-                if (transient && attempt < Attempts)
+                if (response.StatusCode == HttpStatusCode.TooManyRequests)
+                {
+                    // Asked to slow down: one more try after the wait the source names (or a few seconds),
+                    // and none when that wait is long. The collection reads the source again later in the slot.
+                    var wait = WaitOf(response) ?? RateLimitedPause;
+                    if (attempt == 1 && wait <= MaxRateLimitedWait)
+                    {
+                        await Task.Delay(wait, ct);
+                        continue;
+                    }
+
+                    throw new ConnectorException("rate_limited", $"{subject}: a fonte respondeu 429.");
+                }
+
+                if ((int)response.StatusCode >= 500 && attempt < Attempts)
                 {
                     await Task.Delay(TimeSpan.FromSeconds(attempt * 2), ct);
                     continue;
-                }
-
-                if (response.StatusCode == HttpStatusCode.TooManyRequests)
-                {
-                    throw new ConnectorException("rate_limited", $"{subject}: a fonte respondeu 429.");
                 }
 
                 if (!response.IsSuccessStatusCode)
@@ -113,6 +127,14 @@ internal static class HttpJson
             }
         }
     }
+
+    /// <summary>The wait a 429 names in Retry-After, as seconds or as a date; null when it names none.</summary>
+    internal static TimeSpan? WaitOf(HttpResponseMessage response) => response.Headers.RetryAfter switch
+    {
+        { Delta: { } delta } => delta,
+        { Date: { } date } => date - DateTimeOffset.UtcNow is var left && left > TimeSpan.Zero ? left : TimeSpan.Zero,
+        _ => null,
+    };
 
     /// <summary>Reads the body up to <see cref="MaxResponseBytes"/> within <see cref="BodyTimeout"/>.</summary>
     private static async Task<string> ReadBoundedAsync(HttpContent content, string subject, CancellationToken ct)
