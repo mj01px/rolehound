@@ -1,34 +1,52 @@
-/* Rolehound design tokens. Source of truth: the Rolehound design system. Dark theme only. */
+/*
+ * Rolehound design tokens.
+ * Identity "Faro": warm field paper, near black ink and blaze orange, the colour of a hunting
+ * dog's vest. The app is light only; the few panels that are dark on purpose take
+ * styles/night.module.css.
+ */
 :root {
-  --bg: #09090b;
-  --surface: #121215;
-  --surface-raised: #18181b;
-  --border: #27272a;
-  --border-control: #6b6b75;
-  --ink: #fafafa;
-  --muted: #a1a1aa;
-  --faint: #8b8b94;
-  --signal: #10b981;
-  --signal-bright: #34d399;
-  --on-signal: #04140d;
-  --signal-wash: #0f2a21;
-  --action: #fafafa;
-  --action-hover: #e4e4e7;
-  --on-action: #09090b;
-  --amber: #f59e0b;
-  --danger: #f87171;
-  --danger-wash: #2a1414;
+  color-scheme: light;
 
-  --status-interest: #a1a1aa;
-  --status-applied: #38bdf8;
-  --status-screening: #a78bfa;
+  --bg: #f3f1ec;
+  --surface: #ffffff;
+  --surface-raised: #eeebe5;
+  --border: #e2ded5;
+  --border-control: #a39e93;
+  --ink: #151412;
+  --muted: #55514a;
+  --faint: #6c675e;
+
+  /* Blaze: highlights, the score of a strong match, focus. Text on it is ink, never white. */
+  --signal: #ff5a1f;
+  --signal-bright: #c2410c;
+  --on-signal: #160803;
+  --signal-wash: #ffe4d6;
+
+  /* Main buttons are ink pills: black on paper. */
+  --action: var(--ink);
+  --action-hover: #34312c;
+  --on-action: #f8f6f1;
+
+  --cobalt: #2840e8;
+  --amber: #b45309;
+  --danger: #c62a1c;
+  --danger-wash: #fde6e1;
+  --bar-quiet: #cfcac0;
+  --scrim: rgb(20 18 15 / 55%);
+  --shadow-pop: 0 18px 48px -12px rgb(40 30 20 / 22%);
+  --shadow-soft: 0 1px 2px rgb(40 30 20 / 6%);
+
+  --status-interest: var(--muted);
+  --status-applied: #1f6fd1;
+  --status-screening: #6d3fd6;
   --status-challenge: var(--amber);
-  --status-interview: #f472b6;
-  --status-offer: var(--signal);
+  --status-interview: #c0267a;
+  --status-offer: #13804f;
   --status-rejected: var(--danger);
   --status-withdrawn: var(--faint);
 
-  --font-sans: "Geist", system-ui, sans-serif;
+  --font-sans: "Archivo", system-ui, sans-serif;
+  --font-display: "Archivo", system-ui, sans-serif;
   --font-mono: "Geist Mono", ui-monospace, monospace;
 
   --space-1: 4px;
@@ -38,7 +56,11 @@
   --space-6: 24px;
   --space-8: 32px;
 
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 10px;
+  --radius-sm: 6px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
+  --radius-pill: 999px;
+
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
+

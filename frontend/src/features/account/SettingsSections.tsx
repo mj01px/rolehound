@@ -274,7 +274,7 @@ export function DataSection() {
     mutationFn: () => sensitive(() => api.delete('/account')),
     onSuccess: () => {
       queryClient.clear()
-      navigate('/entrar', { replace: true, state: { notice: 'Sua conta e seus dados foram apagados.' } })
+      navigate('/login', { replace: true, state: { notice: 'Sua conta e seus dados foram apagados.' } })
     },
   })
 
@@ -399,8 +399,8 @@ export function TelegramSection() {
               </a>
               <div className={styles.telegramQr}>
                 <div className={styles.qr}>
-                  {/* Fixed dark on light: scanners need that contrast, whatever the theme. */}
-                  <QRCodeSVG value={link.url} size={168} marginSize={2} bgColor="#fafafa" fgColor="#09090b" title="QR code para abrir o bot do rolehound no Telegram" />
+                  {/* Fixed dark on white: scanners need that contrast. */}
+                  <QRCodeSVG value={link.url} size={168} marginSize={2} bgColor="#ffffff" fgColor="#151412" title="QR code para abrir o bot do rolehound no Telegram" />
                 </div>
                 <span className={styles.muted}>
                   O link e o QR code valem até {new Date(link.expiresAt).toLocaleTimeString('pt-BR', { timeStyle: 'short' })} e só funcionam uma vez. Se vencer, toque em Conectar

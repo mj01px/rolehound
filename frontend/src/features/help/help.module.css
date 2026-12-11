@@ -77,10 +77,11 @@
 
 .title {
   margin: 0;
-  font-size: 44px;
-  line-height: 50px;
-  font-weight: 600;
-  letter-spacing: -0.035em;
+  font-size: clamp(32px, 4vw, 44px);
+  line-height: 1;
+  font-weight: 800;
+  font-stretch: 115%;
+  letter-spacing: -0.04em;
 }
 
 .lead {
@@ -410,10 +411,6 @@
     padding: 48px var(--space-4) 32px;
   }
 
-  .title {
-    font-size: 30px;
-    line-height: 36px;
-  }
 
   .lead {
     font-size: 15px;

@@ -32,7 +32,7 @@ export function ConfirmEmailPage() {
 
   return (
     <AuthLayout title="E-mail trocado" subtitle="Entre de novo usando o e-mail novo.">
-      <Link to="/entrar" className={`${uiStyles.button} ${uiStyles.primary} ${uiStyles.large} ${uiStyles.block}`}>
+      <Link to="/login" className={`${uiStyles.button} ${uiStyles.primary} ${uiStyles.large} ${uiStyles.block}`}>
         Entrar
       </Link>
     </AuthLayout>

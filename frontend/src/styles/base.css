@@ -13,6 +13,7 @@ body {
   font-size: 14px;
   line-height: 20px;
   -webkit-font-smoothing: antialiased;
+  transition: background-color 200ms ease, color 200ms ease;
 }
 
 a {
@@ -20,13 +21,54 @@ a {
   text-decoration: none;
 }
 
+::selection {
+  background: var(--signal);
+  color: var(--on-signal);
+}
+
 :focus-visible {
   outline: 2px solid var(--signal-bright);
   outline-offset: 2px;
 }
 
+/* Page titles share the display cut: wide, heavy and tight. Modules set only size and spacing. */
+h1 {
+  font-family: var(--font-display);
+  font-stretch: 112%;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+}
+
+h2,
+h3 {
+  font-family: var(--font-display);
+}
+
 .mono {
   font-family: var(--font-mono);
+}
+
+/* Each page arrives with a short rise. */
+main > * {
+  animation: page-in 320ms var(--ease-out) both;
+}
+
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  main > * {
+    animation: none;
+  }
+
+  html,
+  body {
+    transition: none;
+  }
 }
 
 /* iOS zooms the page into any field under 16px on focus, and does not zoom back. */

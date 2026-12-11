@@ -55,7 +55,7 @@
   border: 1px solid var(--border);
   border-radius: 14px;
   background: var(--surface-raised);
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+  box-shadow: var(--shadow-pop);
 }
 
 /* The bubble's tip, pointing at the bell. --tip is set from the bell's position. */
