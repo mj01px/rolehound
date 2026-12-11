@@ -10,14 +10,14 @@
   flex-direction: column;
 }
 
-/* Account corner, top right, with no rule or background of its own. */
+/* Account corner, top right, floating over the paper. */
 .topbar {
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
-  height: 64px;
-  padding: 0 24px;
+  height: 72px;
+  padding: 0 28px;
 }
 
 .mobileOnly {
@@ -27,30 +27,36 @@
 .account {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  box-shadow: var(--shadow-soft);
 }
 
 .iconButton {
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: 38px;
+  height: 38px;
   border: 0;
-  border-radius: var(--radius-md);
+  border-radius: 50%;
   background: none;
-  color: var(--faint);
+  color: var(--muted);
   cursor: pointer;
+  transition: background-color 160ms ease, color 160ms ease;
 }
 
 .iconButton svg {
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
 }
 
 .iconButton:hover,
 .current {
   color: var(--ink);
-  background: var(--surface);
+  background: var(--surface-raised);
 }
 
 .iconButton:focus-visible {
@@ -60,15 +66,13 @@
 
 .profile {
   display: grid;
-  padding: 0 4px;
   border-radius: 50%;
   text-decoration: none;
 }
 
 .profile:hover .avatar,
 .profileCurrent .avatar {
-  color: var(--ink);
-  box-shadow: 0 0 0 1px var(--border-control);
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--signal);
 }
 
 .profile:focus-visible {
@@ -79,21 +83,19 @@
 .avatar {
   display: grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
+  width: 38px;
+  height: 38px;
   border-radius: 50%;
-  background: var(--surface-raised);
-  color: var(--muted);
-  font: 500 14px/1 var(--font-sans);
+  background: var(--ink);
+  color: var(--bg);
+  font: 800 15px/1 var(--font-display);
+  transition: box-shadow 160ms ease;
 }
 
 .brand {
   display: flex;
   align-items: center;
-  gap: 10px;
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: -0.03em;
+  border-radius: var(--radius-md);
 }
 
 .backdrop {
@@ -104,8 +106,8 @@
   flex: 1;
   width: 100%;
   box-sizing: border-box;
-  padding: 4px 40px 48px;
-  max-width: 1120px;
+  padding: 8px 44px 56px;
+  max-width: 1160px;
   margin: 0 auto;
 }
 
@@ -120,15 +122,31 @@
     position: sticky;
     top: 0;
     z-index: 20;
+    height: 64px;
     justify-content: space-between;
-    padding: 0 8px 0 4px;
-    background: var(--bg);
+    padding: 0 12px 0 6px;
+    background: color-mix(in srgb, var(--bg) 82%, transparent);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
   }
 
   .mobileOnly {
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: 2px;
+  }
+
+  .mobileOnly .iconButton {
+    width: 44px;
+    height: 44px;
+  }
+
+  .account {
+    border: 0;
+    background: none;
+    box-shadow: none;
+    padding: 0;
+    gap: 0;
   }
 
   .backdrop {
@@ -136,10 +154,11 @@
     position: fixed;
     inset: 0;
     z-index: 40;
-    background: rgba(0, 0, 0, 0.55);
+    background: var(--scrim);
+    backdrop-filter: blur(2px);
   }
 
   .content {
-    padding: 16px var(--space-4) 40px;
+    padding: 20px var(--space-4) 40px;
   }
 }

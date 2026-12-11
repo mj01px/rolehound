@@ -45,9 +45,9 @@
 /* A form input: the same height and look as the other fields. */
 .field {
   width: 100%;
-  height: 44px;
-  padding: 0 12px 0 14px;
-  border-radius: 8px;
+  height: 46px;
+  padding: 0 14px 0 16px;
+  border-radius: var(--radius-md);
   font-size: 15px;
 }
 
@@ -59,11 +59,12 @@
 /* A filter chip: quiet until a value is chosen. */
 .pill {
   height: 38px;
-  padding: 0 10px 0 12px;
+  padding: 0 12px 0 14px;
   border-color: var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-pill);
   color: var(--muted);
   font-size: 13px;
+  font-weight: 500;
 }
 
 .pill:hover,
@@ -98,7 +99,8 @@
   list-style: none;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  background: var(--surface-raised);
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
   animation: list-in 120ms ease-out;
 }
 
@@ -128,7 +130,7 @@
 }
 
 .active {
-  background: var(--surface);
+  background: var(--surface-raised);
   color: var(--ink);
 }
 

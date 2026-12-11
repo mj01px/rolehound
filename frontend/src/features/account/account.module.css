@@ -25,10 +25,11 @@
 
 .title {
   margin: 0;
-  font-size: 24px;
-  line-height: 30px;
-  font-weight: 600;
-  letter-spacing: -0.03em;
+  font-size: clamp(32px, 4vw, 44px);
+  line-height: 1;
+  font-weight: 800;
+  font-stretch: 115%;
+  letter-spacing: -0.04em;
 }
 
 .section {
@@ -132,7 +133,7 @@
 }
 
 .dialog::backdrop {
-  background: rgb(0 0 0 / 60%);
+  background: var(--scrim);
 }
 
 .dialogForm {

@@ -11,9 +11,27 @@
   overscroll-behavior: contain;
   padding: 0;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: 20px;
   background: var(--surface);
   color: var(--ink);
+  box-shadow: var(--shadow-pop);
+}
+
+.dialog[open] {
+  animation: dialog-in 220ms var(--ease-out);
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dialog[open] {
+    animation: none;
+  }
 }
 
 /* Setup steps reused from onboarding (Dossier import, profile options): their column is up to 560px. */
@@ -22,14 +40,15 @@
 }
 
 .dialog::backdrop {
-  background: rgb(0 0 0 / 70%);
+  background: var(--scrim);
+  backdrop-filter: blur(3px);
 }
 
 .form {
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  padding: 24px;
+  gap: 18px;
+  padding: 28px;
 }
 
 .head {
@@ -47,10 +66,11 @@
 
 .title {
   margin: 0;
-  font-size: 18px;
-  line-height: 24px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
+  font-size: 21px;
+  line-height: 26px;
+  font-weight: 800;
+  font-stretch: 110%;
+  letter-spacing: -0.03em;
 }
 
 .text {
@@ -111,7 +131,8 @@
   box-sizing: border-box;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  background: var(--surface-raised);
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
   animation: menu-in 120ms ease-out;
 }
 
@@ -139,7 +160,7 @@
 
 .menuItem:hover,
 .menuItem:focus-visible {
-  background: var(--surface);
+  background: var(--surface-raised);
   outline: none;
 }
 

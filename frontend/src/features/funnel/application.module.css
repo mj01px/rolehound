@@ -50,11 +50,12 @@
 
 .title {
   margin: 0;
-  font-size: 30px;
-  line-height: 36px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
   overflow-wrap: anywhere;
+  font-size: clamp(32px, 4vw, 40px);
+  line-height: 1;
+  font-weight: 800;
+  font-stretch: 115%;
+  letter-spacing: -0.04em;
 }
 
 .meta {
@@ -633,7 +634,7 @@
 }
 
 .dialog::backdrop {
-  background: rgb(0 0 0 / 60%);
+  background: var(--scrim);
 }
 
 .dialogBody {
@@ -743,10 +744,6 @@
 
 /* Phones: the stages stand up, like a vertical timeline. */
 @media (max-width: 768px) {
-  .title {
-    font-size: 24px;
-    line-height: 30px;
-  }
 
   .stages {
     padding: 18px 16px 6px;
