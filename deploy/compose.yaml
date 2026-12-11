@@ -31,6 +31,11 @@ services:
       - maintenance_work_mem=32MB
       - -c
       - max_connections=20
+      # Query statistics for finding slow queries; 1000 entries keep its shared memory small.
+      - -c
+      - shared_preload_libraries=pg_stat_statements
+      - -c
+      - pg_stat_statements.max=1000
     volumes:
       - postgres-data:/var/lib/postgresql
     mem_limit: 256m
@@ -52,7 +57,10 @@ services:
     env_file: .env
     environment:
       ASPNETCORE_ENVIRONMENT: Production
-      ConnectionStrings__Rolehound: Host=postgres;Database=rolehound;Username=rolehound;Password=${POSTGRES_PASSWORD};Maximum Pool Size=15
+      ConnectionStrings__Rolehound: Host=postgres;Database=rolehound;Username=rolehound;Password=${POSTGRES_PASSWORD};Maximum Pool Size=15;Minimum Pool Size=2;GSS Encryption Mode=Disable
+      # Minimum Pool Size keeps two connections open across idle periods, so the first request
+      # after a quiet hour skips opening one. GSS is off: no Kerberos here, and the runtime image
+      # lacks libgssapi, which left a load error in the API log.
       Database__MigrateOnStart: "true"
       Proxy__Trusted: "true"
     # No published port: only Caddy reaches the API, which is why forwarded headers are trusted.
