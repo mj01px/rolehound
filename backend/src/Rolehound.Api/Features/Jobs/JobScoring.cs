@@ -93,20 +93,37 @@ public sealed class JobScoring(RolehoundDbContext db, TimeProvider time)
     /// </summary>
     public async Task<ProfileImpact> CompareAsync(ScoreProfile before, ScoreProfile after, CancellationToken ct)
     {
-        var jobs = await db.Jobs.AsNoTracking().Where(j => j.Status == SourceStatus.Active && j.OwnerId == null).ToListAsync(ct);
         var (oldScorer, newScorer) = (new JobScorer(before), new JobScorer(after));
-        int matchingBefore = 0, highlightsBefore = 0, matchingAfter = 0, highlightsAfter = 0;
-        foreach (var job in jobs)
+        int analyzed = 0, matchingBefore = 0, highlightsBefore = 0, matchingAfter = 0, highlightsAfter = 0;
+        Guid? last = null;
+        while (true)
         {
-            var text = job.ToText();
-            var (old, now) = (oldScorer.Score(text), newScorer.Score(text));
-            matchingBefore += old.IsRelevant ? 1 : 0;
-            highlightsBefore += old.IsRelevant && old.IsHighlight ? 1 : 0;
-            matchingAfter += now.IsRelevant ? 1 : 0;
-            highlightsAfter += now.IsRelevant && now.IsHighlight ? 1 : 0;
+            // In batches and only the fields scoring reads, so memory stays flat like a rescore.
+            var batch = await db.Jobs.AsNoTracking()
+                .Where(j => j.Status == SourceStatus.Active && j.OwnerId == null && (last == null || j.Id > last))
+                .OrderBy(j => j.Id)
+                .Take(RescoreBatch)
+                .Select(j => new { j.Id, Text = new JobText(j.Title, j.Description, j.Company, j.Location, j.SourceWorkMode) })
+                .ToListAsync(ct);
+            if (batch.Count == 0)
+            {
+                break;
+            }
+
+            foreach (var job in batch)
+            {
+                var (old, now) = (oldScorer.Score(job.Text), newScorer.Score(job.Text));
+                matchingBefore += old.IsRelevant ? 1 : 0;
+                highlightsBefore += old.IsRelevant && old.IsHighlight ? 1 : 0;
+                matchingAfter += now.IsRelevant ? 1 : 0;
+                highlightsAfter += now.IsRelevant && now.IsHighlight ? 1 : 0;
+            }
+
+            analyzed += batch.Count;
+            last = batch[^1].Id;
         }
 
-        return new ProfileImpact(jobs.Count, matchingBefore, matchingAfter, highlightsBefore, highlightsAfter);
+        return new ProfileImpact(analyzed, matchingBefore, matchingAfter, highlightsBefore, highlightsAfter);
     }
 
     private List<UserJob> Apply(Guid userId, JobScorer scorer, IEnumerable<Job> jobs, Dictionary<Guid, UserJob> existing, CancellationToken ct)

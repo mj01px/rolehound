@@ -34,7 +34,7 @@ public sealed partial class ResumeProcessor(RolehoundDbContext db, AiGateway ai,
             id = await db.Database
                 .SqlQuery<Guid>($"SELECT id AS \"Value\" FROM resume_generations WHERE status = 'Queued' ORDER BY created_at LIMIT 1 FOR UPDATE SKIP LOCKED")
                 .Select(v => (Guid?)v)
-                .FirstOrDefaultAsync(ct);
+                .SingleOrDefaultAsync(ct);
             if (id is null)
             {
                 return false;
