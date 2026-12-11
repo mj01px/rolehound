@@ -48,12 +48,12 @@ export function HelpPage() {
     <div className={styles.page}>
       <header className={styles.bar}>
         <div className={styles.barInner}>
-          <Link to={signedIn ? '/' : '/login'} className={styles.brand}>
+          <Link to={signedIn ? '/' : '/entrar'} className={styles.brand}>
             <Logo size={22} label="" />
             <span>rolehound</span>
             <span className={styles.crumb}>Ajuda</span>
           </Link>
-          <Link to={signedIn ? '/' : '/login'} className={styles.back}>
+          <Link to={signedIn ? '/' : '/entrar'} className={styles.back}>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M15 6l-6 6 6 6" />
             </svg>

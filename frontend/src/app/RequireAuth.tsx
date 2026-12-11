@@ -1,8 +1,5 @@
-import { lazy, Suspense } from 'react'
 import { Navigate, Outlet, useLocation } from 'react-router'
 import { useMe } from '../features/auth/api'
-
-const LandingPage = lazy(() => import('../features/landing/LandingPage').then((m) => ({ default: m.LandingPage })))
 
 /** Pages behind a session. The API enforces the same; this only avoids flashing private screens. */
 export function RequireAuth({ admin = false }: { admin?: boolean }) {
@@ -13,15 +10,8 @@ export function RequireAuth({ admin = false }: { admin?: boolean }) {
     return null
   }
 
-  // Without a session the home address is the public landing page; anything else asks to sign in.
   if (!me.data) {
-    return pathname === '/' ? (
-      <Suspense fallback={null}>
-        <LandingPage />
-      </Suspense>
-    ) : (
-      <Navigate to="/login" replace />
-    )
+    return <Navigate to="/entrar" replace />
   }
 
   // Until onboarding ends, the API refuses the rest of the app (FR-ONB-01); go straight there.

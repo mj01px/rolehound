@@ -25,7 +25,7 @@ export function TwoFactorPage() {
     },
     onError: (error) => {
       if (error instanceof ApiError && error.code === 'two_factor_expired') {
-        navigate('/login', { replace: true, state: { notice: error.problem.detail } })
+        navigate('/entrar', { replace: true, state: { notice: error.problem.detail } })
       }
     },
   })
@@ -33,7 +33,7 @@ export function TwoFactorPage() {
   const resend = useMutation({ mutationFn: () => api.post('/auth/login/two-factor/code') })
 
   if (!method) {
-    return <Navigate to="/login" replace />
+    return <Navigate to="/entrar" replace />
   }
 
   const submit = (event: FormEvent) => {
@@ -76,7 +76,7 @@ export function TwoFactorPage() {
               Reenviar código
             </button>
           )}
-          <Link to="/login" className={uiStyles.link}>
+          <Link to="/entrar" className={uiStyles.link}>
             Voltar
           </Link>
         </div>

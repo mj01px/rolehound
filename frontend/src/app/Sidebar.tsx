@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
 import { useSocialUnread } from '../features/social/api'
-import { Wordmark } from '../ui/Logo'
+import { Logo } from '../ui/Logo'
 import { icons } from './navIcons'
 import styles from './Sidebar.module.css'
 
@@ -121,9 +121,10 @@ export function Sidebar({ isAdmin, onLogout, loggingOut, mobileOpen, onCloseMobi
             {icons.menu}
           </button>
         )}
-        <Link to="/" className={styles.brand} onClick={onCloseMobile} aria-label="rolehound, vagas">
-          <Wordmark size={26} />
-        </Link>
+        <span className={styles.brand}>
+          <Logo size={20} label="" />
+          <span className={styles.label}>rolehound</span>
+        </span>
       </div>
 
       <div className={styles.groups}>
@@ -144,12 +145,6 @@ export function Sidebar({ isAdmin, onLogout, loggingOut, mobileOpen, onCloseMobi
             </div>
           )
         })}
-      </div>
-
-      <div className={styles.trail} aria-hidden="true">
-        <svg viewBox="0 0 200 60" preserveAspectRatio="none">
-          <path d="M-4 44c30-2 40-30 70-28s34 30 64 26 40-30 76-30" />
-        </svg>
       </div>
 
       <div className={styles.footer}>

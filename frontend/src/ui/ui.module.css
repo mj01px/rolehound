@@ -3,18 +3,13 @@
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
-  height: 38px;
-  padding: 0 18px;
-  border-radius: var(--radius-pill);
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 8px;
   border: 1px solid transparent;
-  font: 600 14px/1 var(--font-sans);
+  font: 500 14px/1 var(--font-sans);
   cursor: pointer;
   white-space: nowrap;
-  transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease, transform 160ms var(--ease-out);
-}
-
-.button:active:not(:disabled) {
-  transform: scale(0.97);
 }
 
 .button:disabled {
@@ -56,13 +51,8 @@
   border-color: var(--danger);
 }
 
-.danger:hover:not(:disabled) {
-  background: var(--danger-wash);
-}
-
 .large {
-  height: 48px;
-  padding: 0 24px;
+  height: 44px;
   font-size: 15px;
 }
 
@@ -88,12 +78,11 @@
 }
 
 .input {
-  height: 46px;
-  padding: 0 16px;
-  border-radius: var(--radius-md);
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 8px;
   background: var(--surface);
   border: 1px solid var(--border-control);
-  transition: border-color 160ms ease, box-shadow 160ms ease;
   color: var(--ink);
   font: 400 15px var(--font-sans);
   width: 100%;
@@ -104,14 +93,9 @@
   color: var(--faint);
 }
 
-.input:hover {
-  border-color: var(--ink);
-}
-
 .input:focus-visible {
-  border-color: var(--ink);
-  outline: none;
-  box-shadow: 0 0 0 4px var(--signal-wash);
+  outline: 2px solid var(--signal-bright);
+  outline-offset: 2px;
 }
 
 .inputError {
@@ -130,8 +114,8 @@
   position: absolute;
   top: 0;
   right: 0;
-  width: 46px;
-  height: 46px;
+  width: 44px;
+  height: 44px;
   display: grid;
   place-items: center;
   border: none;
@@ -162,9 +146,8 @@
 
 .alert {
   margin: 0;
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-md);
-  border-left: 3px solid var(--danger);
+  padding: var(--space-3);
+  border-radius: 8px;
   background: var(--danger-wash);
   color: var(--danger);
   font: 400 13px/18px var(--font-sans);
@@ -172,10 +155,9 @@
 
 .notice {
   margin: 0;
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-md);
+  padding: var(--space-3);
+  border-radius: 8px;
   border: 1px solid var(--border);
-  background: var(--surface);
   color: var(--muted);
   font: 400 13px/18px var(--font-sans);
 }
@@ -192,8 +174,4 @@
 
 .link:hover {
   color: var(--ink);
-  text-decoration: underline;
-  text-decoration-color: var(--signal);
-  text-decoration-thickness: 2px;
-  text-underline-offset: 3px;
 }

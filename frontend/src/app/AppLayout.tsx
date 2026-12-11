@@ -8,7 +8,7 @@ import { DockProvider } from '../features/messages/DockProvider'
 import { MessagesDock } from '../features/messages/MessagesDock'
 import { NotificationBell } from '../features/notifications/NotificationBell'
 import { api } from '../lib/api'
-import { Wordmark } from '../ui/Logo'
+import { Logo } from '../ui/Logo'
 import { icons } from './navIcons'
 import { Sidebar } from './Sidebar'
 import styles from './AppLayout.module.css'
@@ -24,7 +24,7 @@ export function AppLayout() {
     onSuccess: () => {
       queryClient.clear()
       sessionStorage.removeItem(STORAGE_KEY)
-      navigate('/login', { replace: true })
+      navigate('/entrar', { replace: true })
     },
   })
 
@@ -55,9 +55,10 @@ export function AppLayout() {
                 <button type="button" className={styles.iconButton} onClick={() => setMenuOpen(true)} aria-label="Abrir menu" aria-expanded={menuOpen}>
                   {icons.menu}
                 </button>
-                <Link to="/" className={styles.brand} aria-label="rolehound, vagas">
-                  <Wordmark size={24} />
-                </Link>
+                <span className={styles.brand}>
+                  <Logo size={20} label="" />
+                  rolehound
+                </span>
               </div>
               <div className={styles.account}>
                 <Link

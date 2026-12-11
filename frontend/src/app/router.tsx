@@ -1,4 +1,4 @@
-import { createBrowserRouter, Navigate } from 'react-router'
+import { createBrowserRouter } from 'react-router'
 import { LoginPage } from '../features/auth/LoginPage'
 import { TwoFactorPage } from '../features/auth/TwoFactorPage'
 import { JobsPage } from '../features/jobs/JobsPage'
@@ -13,16 +13,14 @@ import type { ComponentType } from 'react'
  */
 const page = (load: () => Promise<ComponentType>) => async () => ({ Component: await load() })
 
-// Paths are in Portuguese: people see them. The exception is /login, the address people type
-// by habit. Links in emails point to /acesso, /nova-senha and /confirmar-email.
+// Paths are in Portuguese: people see them. Links in emails point to
+// /acesso, /nova-senha and /confirmar-email.
 export const router = createBrowserRouter([
   {
     element: <RequireGuest />,
     children: [
-      { path: '/login', element: <LoginPage /> },
-      { path: '/login/verificacao', element: <TwoFactorPage /> },
-      // Old sign-in address, kept for saved links.
-      { path: '/entrar/*', element: <Navigate to="/login" replace /> },
+      { path: '/entrar', element: <LoginPage /> },
+      { path: '/entrar/verificacao', element: <TwoFactorPage /> },
       { path: '/esqueci-senha', lazy: page(() => import('../features/auth/PasswordResetPages').then((m) => m.ForgotPasswordPage)) },
       { path: '/esqueci-senha/enviado', lazy: page(() => import('../features/auth/PasswordResetPages').then((m) => m.ForgotPasswordSentPage)) },
     ],

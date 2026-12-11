@@ -28,7 +28,7 @@ export function OnboardingPage() {
     mutationFn: () => api.post('/auth/logout'),
     onSuccess: () => {
       queryClient.clear()
-      navigate('/login', { replace: true })
+      navigate('/entrar', { replace: true })
     },
   })
 

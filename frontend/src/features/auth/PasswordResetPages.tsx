@@ -32,7 +32,7 @@ export function ForgotPasswordPage() {
         <Button type="submit" size="large" block disabled={forgot.isPending || !email}>
           Enviar link
         </Button>
-        <Link to="/login" className={`${uiStyles.link} ${styles.center}`}>
+        <Link to="/entrar" className={`${uiStyles.link} ${styles.center}`}>
           Voltar para o login
         </Link>
       </form>
@@ -58,7 +58,7 @@ export function ForgotPasswordSentPage() {
         <button type="button" className={uiStyles.link} onClick={() => resend.mutate()} disabled={!email || resend.isPending}>
           Reenviar link
         </button>
-        <Link to="/login" className={uiStyles.link}>
+        <Link to="/entrar" className={uiStyles.link}>
           Voltar para o login
         </Link>
       </div>
@@ -81,7 +81,7 @@ export function ResetPasswordPage() {
 
   const reset = useMutation({
     mutationFn: () => api.post('/auth/password/reset', { token, password: form.password }),
-    onSuccess: () => navigate('/login', { replace: true, state: { notice: 'Senha alterada. Entre com a senha nova.' } }),
+    onSuccess: () => navigate('/entrar', { replace: true, state: { notice: 'Senha alterada. Entre com a senha nova.' } }),
   })
 
   if (token === null || link.isError || (reset.error instanceof ApiError && reset.error.code === 'link_invalid')) {
@@ -121,7 +121,7 @@ export function LinkExpired({ again, message }: { again?: string; message: strin
           Pedir um link novo
         </Link>
       )}
-      <Link to="/login" className={`${uiStyles.link} ${styles.center}`}>
+      <Link to="/entrar" className={`${uiStyles.link} ${styles.center}`}>
         Voltar para o login
       </Link>
     </AuthLayout>

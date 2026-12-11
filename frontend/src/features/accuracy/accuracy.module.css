@@ -19,11 +19,10 @@
 
 .title {
   margin: 0;
-  font-size: clamp(32px, 4vw, 44px);
-  line-height: 1;
-  font-weight: 800;
-  font-stretch: 115%;
-  letter-spacing: -0.04em;
+  font-size: 28px;
+  line-height: 32px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
 }
 
 .lead {
@@ -295,7 +294,7 @@
   width: min(48px, 100%);
   max-height: calc(100% - 22px);
   border-radius: 4px 4px 0 0;
-  background: var(--bar-quiet);
+  background: #3f3f46;
 }
 
 .barLast {
@@ -396,7 +395,7 @@
   align-items: center;
   gap: 6px;
   font: 500 12px var(--font-sans);
-  color: var(--signal-bright);
+  color: var(--signal);
 }
 
 .markerDot {

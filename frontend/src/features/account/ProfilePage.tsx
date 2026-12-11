@@ -250,8 +250,8 @@ function TwoFactorRow({ security }: { security: Security }) {
             <>
               <p className={styles.muted}>Aponte a câmera do app autenticador para o código. Sem câmera, digite a chave abaixo.</p>
               <div className={styles.qr}>
-                {/* Fixed dark on white: scanners need that contrast. */}
-                <QRCodeSVG value={setup.authenticatorUri} size={168} marginSize={2} bgColor="#ffffff" fgColor="#151412" title="QR code para o app autenticador" />
+                {/* Fixed dark on light: scanners need that contrast, whatever the theme. */}
+                <QRCodeSVG value={setup.authenticatorUri} size={168} marginSize={2} bgColor="#fafafa" fgColor="#09090b" title="QR code para o app autenticador" />
               </div>
               <p className={styles.key}>{setup.sharedKey}</p>
             </>
@@ -296,7 +296,7 @@ function SessionsRow() {
     mutationFn: () => api.post('/account/sessions/revoke'),
     onSuccess: () => {
       queryClient.clear()
-      navigate('/login', { replace: true, state: { notice: 'Você saiu de todas as sessões.' } })
+      navigate('/entrar', { replace: true, state: { notice: 'Você saiu de todas as sessões.' } })
     },
   })
 
