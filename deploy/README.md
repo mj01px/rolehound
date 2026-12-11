@@ -24,17 +24,20 @@ throughout.
 
 1. Create a billing account and a project.
 2. **Before creating anything**, add a budget: Billing › Budgets & alerts ›
-   Create budget, amount US$1, alerts at 50%, 90% and 100%. Expected cost is the
-   external IPv4 address only (about US$3.65 a month), covered by the Google AI
-   Pro credits.
-3. Create the VM (Free Tier needs `e2-micro` in `us-west1`, `us-central1` or
-   `us-east1`, and a standard persistent disk of at most 30 GB):
+   Create budget, amount US$7, alerts at 50%, 90% and 100%. Expected cost is the
+   external IPv4 address (about US$3.65 a month) and the balanced boot disk
+   (30 GB at US$0.10 per GB, US$3 a month), covered by the Google AI Pro
+   credits.
+3. Create the VM (Free Tier covers `e2-micro` in `us-west1`, `us-central1` or
+   `us-east1`). The boot disk is balanced, not the free standard disk: a
+   standard disk measured 12 ms per read on this VM, and memory coming back
+   from swap on it froze requests for up to 11 seconds.
 
    ```bash
    gcloud compute instances create rolehound \
      --zone=us-central1-a --machine-type=e2-micro \
      --image-family=ubuntu-2404-lts-amd64 --image-project=ubuntu-os-cloud \
-     --boot-disk-size=30GB --boot-disk-type=pd-standard \
+     --boot-disk-size=30GB --boot-disk-type=pd-balanced \
      --tags=web
    gcloud compute firewall-rules create rolehound-web \
      --allow=tcp:80,tcp:443 --target-tags=web
@@ -54,10 +57,18 @@ gcloud compute firewall-rules create rolehound-ssh-iap \
 gcloud compute firewall-rules delete default-allow-ssh default-allow-rdp
 gcloud compute ssh rolehound --zone=us-central1-a --tunnel-through-iap
 
-# 2 GB of swap: 1 GB of RAM is tight when a PDF is being rendered.
+# Compressed swap in RAM (zram), used first: pages come back in microseconds
+# instead of a disk read.
+sudo apt-get install -y systemd-zram-generator
+printf '[zram0]\nzram-size = ram / 2\ncompression-algorithm = zstd\nswap-priority = 100\n' \
+  | sudo tee /etc/systemd/zram-generator.conf
+sudo systemctl daemon-reload && sudo systemctl start dev-zram0.swap
+
+# 2 GB of swap on disk as overflow: 1 GB of RAM is tight when a PDF is being rendered.
 sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile
 sudo mkswap /swapfile && sudo swapon /swapfile
 echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+swapon --show   # zram0 with priority 100, /swapfile below it
 ```
 
 Install Docker Engine and the Compose plugin following the official guide for
@@ -204,4 +215,14 @@ docker compose exec -T postgres pg_restore -U rolehound -d rolehound --clean --i
 docker compose ps                        # all services healthy
 docker stats --no-stream                 # memory per container
 curl -s https://rolehound-api.duckdns.org/health/ready
+```
+
+Slowest queries since the last restart of PostgreSQL. The extension is created
+once, the first time:
+
+```bash
+docker compose exec -T postgres psql -U rolehound -d rolehound -c "CREATE EXTENSION IF NOT EXISTS pg_stat_statements"
+docker compose exec -T postgres psql -U rolehound -d rolehound -c \
+  "SELECT calls, round(mean_exec_time::numeric, 1) AS mean_ms, left(query, 80) AS query
+   FROM pg_stat_statements ORDER BY mean_exec_time DESC LIMIT 15"
 ```
